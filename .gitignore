@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+re/golden*/
+# originals stay untracked
+/303.EXE
+/*.LZW
+/*.PAK
