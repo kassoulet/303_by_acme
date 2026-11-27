@@ -12,3 +12,7 @@
 - The picture is lossy VP9, not the exact emulator pixels (`re/gold.py` output is exact; `pack.py` takes a CRF argument).
 - Checked with headless Chrome (`web/tools/shot.mjs`): play, pause (clock stops) and seeks to 0:40 and 2:30 show the right scenes. Audio output itself was not listened to.
 - Next stages: identify the scenes in the x86 (static recompile as done for pls_sqrf, or hand port), then replace the recorded frames.
+
+
+## Status of the static recompile
+Bit-exact against the Unicorn golden frames: frames 1..246 of 400 with instruction-count tick scheduling (first diff at 229 is 4 px; later frames drift through feedback effects). The web player still plays recorded frames (VP9), not the recompile. See re/NOTES.md.

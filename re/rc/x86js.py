@@ -83,6 +83,25 @@ COND={'e':'zf','ne':'!zf','l':'(sf!==of)','ge':'(sf===of)','le':'(zf||sf!==of)',
 def fl(sz,res,cfe='0',ofe='0'):   # flags from a result expression (already computed into t)
     sh=sz-1
     return 'zf=(%s)===0;sf=((%s)>>>%d&1)===1;cf=%s;of=%s;'%(zx('t',sz) if sz<32 else 't',zx('t',sz) if sz<32 else 't',sh,cfe,ofe)
+CNT=os.environ.get('CNT')   # CNT=1: instruction-count scheduling of the timer ISR (see re/NOTES.md): every guest instruction decrements CD, TK() fires the ISR when the emulator's slice is over
+NCNT={0x13235e:12,0x132b72:16,0x132b68:16,0x132be2:6,0x132bf7:6,0x13423a:16,0x13423c:15,0x1341d0:6,0x1341ed:11,0x134cec:2,0x11bbec:16011,0x132c61:0}   # real instruction count inside each hand-written native (incl. its ret)
+NATCALLS=set()
+def cnt(a,g):
+    b,m,o=ins[a]
+    if m.startswith('rep'):
+        ck='if(CD--<=0)TK(0x%x);'%a
+        assert g.startswith('while(ecx!==0){') and g.endswith('}')
+        if 'break' in g: return 'if(ecx===0){%s}'%ck+g.replace('while(ecx!==0){','while(ecx!==0){'+ck,1)   # repne scas
+        return 'if(ecx===0){%s}else{%s}'%(ck,g.replace('while(ecx!==0){','while(ecx!==0){'+ck,1)+ck)   # rep movs/stos: n+1 instruction fetches (QEMU re-enters the insn once more to see ecx==0)
+    p='if(CD--<=0)TK(0x%x);'%a
+    if b[0]==0x9b and len(b)>1 and 0xd8<=b[1]<=0xdf and m!='fsave': p+='CD--;'   # fwait + x87 op: two instructions for the CPU
+    pass
+    if m=='call' and not re.match(r'^(0x)?[0-9a-f]+$',o.split()[0]): return p+g
+    if m=='call':
+        t=num(o.split()[0])
+        NATCALLS.add(a)
+        if t in NATIVE: p+=g+'CD-=%d;NCL[%d]=(NCL[%d]|0)+1;'%(NCNT[t],t,t); return p
+    return p+g
 def gen(a):
     b,m,o=ins[a]; n=nxt[a]; ops=[x.strip() for x in re.split(r',(?![^\[]*\])',o)] if o else []
     if b[0]==0x9b and len(b)>1 and 0xd8<=b[1]<=0xdf: b=b[1:]   # fwait-prefixed fstenv/fsave/fstcw
@@ -326,7 +345,9 @@ def main():
             if a in NOROUND: assert 'fp_div(' in g; g=g.replace('fp_div(','fp_div_raw(')   # NOROUND=addr,..: guest fdiv whose result is not rounded to 24 bits (see NOTES 9c)
             g=PATCH.get(a,'')+g   # PATCHES='addr=js@@addr=js': JS run before the instruction at addr (hand-optimised loops)
             g=g.replace('@E@','0x%x'%e)
-            t='case %s:/*%s %s*/ %s'%(hex(a),ins[a][1],ins[a][2],g if (ins[a][1] not in FW|{'inc','dec','adc','sbb','imul'} or live(a)) else strip(g))
+            gg=g if (ins[a][1] not in FW|{'inc','dec','adc','sbb','imul'} or live(a)) else strip(g)
+            if CNT: gg=cnt(a,gg)
+            t='case %s:/*%s %s*/ %s'%(hex(a),ins[a][1],ins[a][2],gg)
             if nxt[a] not in s and ins[a][1] not in('ret','jmp'): t+='pc=%s;continue;'%hex(nxt[a])
             CS.append((a,t))
         PIECE=int(os.environ.get('PIECE','100'))
@@ -343,5 +364,5 @@ def main():
             body.append('\n'.join(out_)+'\n'+disp)
     print('externals:',' '.join('%x'%x for x in sorted(EXTS)));print(len(IND),'indirect call/jmp sites:',' '.join('%x'%x for x in sorted(IND))[:300]);print(len(done),'functions',len(BAD),'unhandled');[print(" f_%x: %s"%b) for b in BAD]; print('called:',' '.join('%x'%x for x in sorted(done)))
     pre=open(os.environ['PRELUDE']).read() if os.environ.get('PRELUDE') else ''   # PRELUDE=file: JS appended to the module (native helpers that touch the registers / FN)
-    open(sys.argv[1],'w').write(''.join(out)+pre+'\n'.join(body)+'\nexport const FN={'+','.join('0x%x:f_%x'%(e,e) for e in sorted(done))+'};'+'\nexport function setRegs(o){({eax,ecx,edx,ebx,esp,ebp,esi,edi}=o);}\nexport function getRegs(){return {eax,ecx,edx,ebx,esp,ebp,esi,edi};}\n')
+    open(sys.argv[1],'w').write(''.join(out)+pre+'\n'.join(body)+'\nexport const FN={'+','.join('0x%x:f_%x'%(e,e) for e in sorted(done))+'};'+('\nexport let CD=0,SL=714266,NT=0,ISRN=0;export const isrn=()=>ISRN;export function setCD(v,l){CD=v;SL=l;}\nexport const SLS=[],NCL={},NATCALL=new Set([%s]);export function runISR'%','.join(str(x) for x in sorted(NATCALLS))+'(){const sv=[cf,zf,sf,of,a_,b_,x_,t,q_,r_];esp=(esp-12)|0;FN[0x136e68]();[cf,zf,sf,of,a_,b_,x_,t,q_,r_]=sv;}\nexport function TK(pc){if(R.H.tr){R.H.tr(pc,-CD);CD=0;return;}CD+=(SLS[NT]!==undefined?SLS[NT]:SL);NT++;if(R.H.tkpc)R.H.tkpc(pc,NT);const sv=[cf,zf,sf,of,a_,b_,x_,t,q_,r_];esp=(esp-12)|0;const c0=CD;FN[0x136e68]();ISRN=c0-CD;if(R.H.isrx>=0)CD=c0-(R.H.isrx|0);[cf,zf,sf,of,a_,b_,x_,t,q_,r_]=sv;}' if CNT else '')+'\nexport function setRegs(o){({eax,ecx,edx,ebx,esp,ebp,esi,edi}=o);}\nexport function getRegs(){return {eax,ecx,edx,ebx,esp,ebp,esi,edi};}\n')
 main()

@@ -13,6 +13,8 @@ const isr = () => { R.S.sp = R.S.sp; const r = G.getRegs(); G.setRegs({ ...r, es
 R.setPC53(true);   // acme runs the x87 at CW 0x37f (extended): no float32 rounding of arithmetic results
 let carry = 0; const SCH = {}; (process.env.SCH || '').split(',').forEach(x => { if (x) { const [a, b] = x.split(':'); SCH[+a] = +b; } });
 class Done extends Error {}
+const CNT = process.env.CNT; const TL = CNT ? JSON.parse(fs.readFileSync(process.env.TL)) : null; let tkbad = 0, tkn = 0;
+if (CNT) { (process.env.SLS||'').split(',').forEach((x,i)=>{if(x)G.SLS[i]=+x;}); R.H.isrx=+(process.env.ISRX||0); G.setCD(+process.env.CD0, +(process.env.SL || 714266)); R.H.tkpc = (pc, n) => { tkn = n; if(process.env.STOPT&&n>+process.env.STOPT)throw new Done(); const e = TL.log.find(x => x[0] === +(process.env.T1 || 167) + n - 1); if (!e) return; const r = G.getRegs(); const mine = [r.eax,r.ecx,r.edx,r.ebx,r.ebp,r.esi,r.edi].map(v=>v>>>0); const ok = e[1] === pc && e[4].every((v,i)=>i===0||v===mine[i]) && e[5]===(r.esp>>>0); if (!ok) { tkbad++; if (tkbad < 4 || process.env.ALL) console.log('tick', n, 'pc', pc.toString(16), 'emu', e[1].toString(16), 'regs', mine.map(v=>v.toString(16)).join(' '), 'esp', (r.esp>>>0).toString(16), '| emu', e[4].map(v=>v.toString(16)).join(' '), e[5].toString(16)); } }; }
 R.H.inp = p => (p === 0x3da ? 8 : 0);
 R.H.out = () => {};
 R.H.ind = a => { const f = G.FN[a]; if (!f) throw new Error('ind to non-function 0x' + a.toString(16)); f(); };
@@ -26,11 +28,12 @@ R.H.flip = (src, dst, n) => {
     let d = 0; for (let i = 0; i < 64000; i++) if (R.m8[0xa0000 + i] !== gb[i]) d++;
     if (d === 0) ok++; else { bad++; if (firstBad < 0) firstBad = k; if (bad < 4) console.log('frame', k, 'differs in', d, 'px (tick', ev[k][0], ')'); }
   }
+  if (process.env.DUMPF && k === +process.env.DUMPF) fs.writeFileSync(process.env.DUMP+k+'.bin', R.m8.subarray(0xa0000,0xa0000+64000));
   if (process.env.DUMP && k-K<=2) fs.writeFileSync(process.env.DUMP+k+'.bin', R.m8.subarray(0xa0000,0xa0000+64000));
   if (process.env.DUMPMEM && k === +process.env.DUMPK) fs.writeFileSync(process.env.DUMPMEM, R.m8.subarray(0, 0x5000000));
   if (k >= K + N) throw new Done();
   let nt = (process.env.NOLAG ? ev[k + 1][0] - ev[k][0] : ev[k][0] - ev[k - 1][0]) + carry; k++; carry = 0; if (SCH[k] !== undefined) { carry = nt - SCH[k]; nt = SCH[k]; }   // ticks the emulator saw between this flip and the next
-  for (let i = 0; i < nt; i++) isr();
+  if (!CNT) for (let i = 0; i < nt; i++) isr();
 };
 if(process.env.DIAG)console.log("pre nz",R.m8.subarray(0x16f7a8,0x16f7a8+64000).reduce((a,b)=>a+(b?1:0),0));
 const regs = j.regs; G.setRegs({ eax: regs.EAX | 0, ecx: regs.ECX | 0, edx: regs.EDX | 0, ebx: regs.EBX | 0, esp: (regs.ESP + 4) | 0, ebp: regs.EBP | 0, esi: regs.ESI | 0, edi: regs.EDI | 0 });
@@ -39,4 +42,5 @@ for (let i = 0; i < (process.env.T0 ? +process.env.T0 : 0); i++) isr();   // tic
 const stackRet = fs.readFileSync; const t0 = Date.now();
 try { G.FN[0x114f04](R.rd32(regs.ESP)); G.FN[0x130aa4](R.rd32(G.getRegs().esp - 4)); }
 catch (e) { if (!(e instanceof Done)) { console.log('STOP:', e.message.split('\n')[0], 'at frame', k); console.log((e.stack || '').split('\n').slice(1, 5).join('\n')); } }
+if (CNT) console.log('ticks', tkn, 'pc mismatches', tkbad);
 console.log('bit-exact frames', ok, 'differing', bad, 'first bad', firstBad, 'reached frame', k, 'in', Date.now() - t0, 'ms');
