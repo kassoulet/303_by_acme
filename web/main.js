@@ -2,9 +2,15 @@
 const $=id=>document.getElementById(id),cvs=$('c'),ctx=cvs.getContext('2d');
 const OFF=+(new URLSearchParams(location.search).get('off')||0);   // picture-vs-music offset in s (sync is calibrated by eye, see README)
 const dur=244.87,v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(await (await fetch('assets/video.webm')).blob());   // blob: seeking works even on servers without Range (python http.server)
+// Recompiled part: frames 1..967 (first ~42 s) are computed in a worker by the static recompile of 303.EXE (web/recompile), the rest comes from the recorded video.
+const RC={fr:[],pal:[],mt:await (await fetch('recompile/mt.json')).json(),n:0};let useRC=true,rcShown=-1;const rcImg=ctx.createImageData(320,200);
+const rcFrame=t=>{if(t<RC.mt[1])return -1;let lo=1,hi=RC.mt.length-1;if(t>=RC.mt[hi]+0.04)return -1;while(lo<hi){const m=(lo+hi+1)>>1;if(RC.mt[m]<=t)lo=m;else hi=m-1;}return RC.fr[lo]?lo:-1;};
+try{const w=new Worker('recompile/worker.js',{type:'module'});w.onmessage=e=>{const m=e.data;if(m.k){RC.fr[m.k]=m.fr;RC.pal[m.k]=m.pal;RC.n=m.k;}};w.onerror=e=>console.error('recompile worker',e);}catch(e){console.error(e);}
 const draw=sec=>{const t=Math.max(0,Math.min(dur,sec+OFF));if(playing){if(v.paused)v.play().catch(()=>{});if(Math.abs(v.currentTime-t)>0.2)v.currentTime=t;}
   else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-t)>0.01)v.currentTime=t;}
-  if(v.readyState>=2)ctx.drawImage(v,0,0,320,200);};
+  const k=useRC?rcFrame(t):-1;
+  if(k>0){const f=RC.fr[k],p=RC.pal[k],im=rcImg.data;for(let i=0;i<64000;i++){const c=f[i]*3,o=i*4;im[o]=p[c]*255/63;im[o+1]=p[c+1]*255/63;im[o+2]=p[c+2]*255/63;im[o+3]=255;}ctx.putImageData(rcImg,0,0);rcShown=k;return;}
+  rcShown=-1;if(v.readyState>=2)ctx.drawImage(v,0,0,320,200);};
 let playing=false,tBase=0,wall0=0,cp=null,ac=null,buf=null,ended=false,seekAt=-1,started=false,muted=false;
 const now=()=>performance.now()/1000,cur=()=>playing?Math.min(dur,tBase+(now()-wall0)):tBase;
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -28,11 +34,11 @@ const toggle=()=>playing?pause():play();
 $('pp').onclick=toggle;$('go').onclick=()=>play();$('b10').onclick=()=>seek(cur()-10);$('f10').onclick=()=>seek(cur()+10);
 $('fs').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('stage').requestFullscreen();
 const sk=$('seek');let drag=false;sk.oninput=()=>seek(sk.value/10);sk.onpointerdown=()=>{drag=true;};addEventListener('pointerup',()=>{drag=false;});
-cvs.ondblclick=()=>$('fs').click();
+$('rcb').onclick=()=>{useRC=!useRC;};cvs.ondblclick=()=>$('fs').click();
 addEventListener('keydown',e=>{const k=e.key,big=e.shiftKey?10:5;
   if(e.target===sk&&(k==='ArrowLeft'||k==='ArrowRight'))e.preventDefault();
   if(k===' '){e.preventDefault();toggle();}else if(k==='ArrowLeft')seek(cur()-big);else if(k==='ArrowRight')seek(cur()+big);
   else if(k==='Home')seek(0);else if(k==='End')seek(dur-1);else if(k==='f'||k==='F')$('fs').click();
   else if(k==='m'||k==='M'){muted=!muted;cp&&cp.setVol(muted?0:1);}});
-function loop(){const t=cur();if(!drag)sk.value=Math.round(t*10);$('tm').textContent=fmt(t)+' / '+fmt(dur);draw(t);requestAnimationFrame(loop);}
+function loop(){const t=cur();if(!drag)sk.value=Math.round(t*10);$('tm').textContent=fmt(t)+' / '+fmt(dur);$('rc').textContent=(useRC?'recompiled frames: '+RC.n+'/967 computed':'recompile off')+(rcShown>0?' - showing recompile frame '+rcShown:' - showing recorded video');draw(t);requestAnimationFrame(loop);}
 $('go').textContent='Click or press Space to start (sound on)';window.demoReady=true;window.seekTo=seek;const q0=new URLSearchParams(location.search).get("t");tBase=+(q0||0);if(q0!==null)$('go').style.display='none';loop();

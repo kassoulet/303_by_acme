@@ -116,6 +116,10 @@ def gen(a):
         if m=='pop': return 'esp=(esp+4)|0;'
         if ops[0] in SEG: return ''
         return put(opnd(ops[0]),'0x10')
+    if m=='int': return '{const o=R.H.int(%s,eax,ebx,ecx,edx,esi,edi,cf);eax=o[0];ebx=o[1];ecx=o[2];edx=o[3];esi=o[4];edi=o[5];cf=o[6];}'%o.strip()
+    if m=='cmc': return 'cf=!cf;'
+    if m=='stc': return 'cf=true;'
+    if m=='clc': return 'cf=false;'
     if m=='cwde': return 'eax=(eax<<16)>>16;'
     if m=='cbw': return 'eax=(eax&~0xffff)|(((eax<<24>>24))&0xffff);'
     if m=='leave': return 'esp=ebp;a_=rd32(esp);esp=(esp+4)|0;ebp=a_;'

@@ -13,9 +13,9 @@ const send = (method, params = {}) => new Promise((r) => { const i = ++id; pend.
 const ev = async (expr) => (await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true })).result?.result?.value;
 await send('Runtime.enable'); await send('Page.enable'); await send('Page.navigate', { url });
 for (let i = 0; i < 80; i++) { await sleep(500); if (await ev('window.demoReady')) break; }
-await ev("document.getElementById('go').click()"); await sleep(3000);   // play: audio + video running
+await ev("document.getElementById('go').click()"); await sleep(+(process.env.WAIT||3000));   // play: audio + video running
 console.log('after 3 s of play, tm =', await ev("document.getElementById('tm').textContent")); await ev("document.getElementById('pp').click()");
 const t1 = await ev("document.getElementById('tm').textContent"); await sleep(1500); console.log('paused, tm', t1, '->', await ev("document.getElementById('tm').textContent"));
 for (const t of times) { await ev(`window.seekTo(${t})`); await sleep(2500);
-  const data = await ev("document.getElementById('c').toDataURL('image/png')"); fs.writeFileSync(`${prefix}_${t}.png`, Buffer.from(data.split(',')[1], 'base64')); console.log('shot', t, await ev("document.getElementById('tm').textContent")); }
+  const data = await ev("document.getElementById('c').toDataURL('image/png')"); fs.writeFileSync(`${prefix}_${t}.png`, Buffer.from(data.split(',')[1], 'base64')); console.log('shot', t, await ev("document.getElementById('tm').textContent"), await ev("document.getElementById('rc')?.textContent")); }
 console.log(logs.slice(0, 30).join('\n')); ws.close(); chrome.kill(); process.exit(0);

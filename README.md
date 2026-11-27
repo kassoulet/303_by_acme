@@ -15,4 +15,6 @@
 
 
 ## Status of the static recompile
-Bit-exact against the Unicorn golden frames: frames 1..246 of 400 with instruction-count tick scheduling (first diff at 229 is 4 px; later frames drift through feedback effects). The web player still plays recorded frames (VP9), not the recompile. See re/NOTES.md.
+**Frames 1..967 (first ~42 s) of the recompile are bit-exact (0 differing pixels) against a Unicorn golden whose timer ticks are injected right after each flip** (`re/gold2.py`; schedule reproducible without instruction counting). This replaced the instruction-count scheme (246/400 exact), whose residual +-1 instruction errors could not be closed. The web player runs these 967 frames live in a worker (`web/recompile/`, test: `node web/tools/rctest.mjs GOLDEN_DIR`); everything after ~42 s (and frame 0) is still the lossy recorded video. Pause/seek work over both (frames are cached as they are computed, ~30 s at load; before that the video is shown).
+
+Not done: the recompile stops at the first scene change (frame 968): the next scene loads `*.LZW` through DOS file I/O (`re/rc/js/dos.mjs` implements open/read/seek/heap, untested beyond the first calls), and there the golden itself breaks down: an ISR callback renders/flips from inside the interrupt and the emulator waits for ticks that my flip-locked schedule never delivers (gold2.py hangs at ~frame 967). The golden is a *valid* run of the demo under a different tick schedule, not the earlier mid-frame one. See re/NOTES.md.

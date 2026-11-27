@@ -15,8 +15,9 @@ button{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4p
 input[type=range]{flex:1;accent-color:var(--ac)}#tm{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
 p.k{max-width:900px;opacity:.75;text-align:center;margin:0 12px}:root:fullscreen #bar{display:none}
 </style></head><body>
-<h1>303</h1><small>Acme - web player of emulator-recorded frames (320x200 shown 4:3)</small>
+<h1>303</h1><small>Acme - web player: frames 1-967 (first ~42 s) run by the static recompile of 303.EXE, rest = emulator-recorded video (320x200 shown 4:3)</small>
 <div id="stage"><canvas id="c" width="320" height="200"></canvas><div id="go">Loading...</div></div>
-<div id="bar"><button id="pp" title="Space">Play</button><button id="b10">-10s</button><input id="seek" type="range" min="0" max="2449" step="1" value="0"><button id="f10">+10s</button><span id="tm">0:00 / 4:05</span><button id="fs">Fullscreen</button></div>
+<div id="bar"><button id="pp" title="Space">Play</button><button id="b10">-10s</button><input id="seek" type="range" min="0" max="2449" step="1" value="0"><button id="f10">+10s</button><span id="tm">0:00 / 4:05</span><button id="fs">Fullscreen</button><button id="rcb" title="toggle recompiled frames">Recompile on/off</button></div>
+<p class="k" id="rc"></p>
 <p class="k">Keys: Space = play/pause - Left/Right = -/+5 s (Shift = 10 s) - Home/End - F = fullscreen - M = mute. URL ?off=SECONDS shifts the picture against the music.</p>
 <script type="module" src="main.js"></script></body></html>
