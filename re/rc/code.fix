@@ -1,5 +1,5 @@
 
-/tmp/tmpne3dl8p7:     file format binary
+/tmp/tmpvjzn8oa6:     file format binary
 
 
 Disassembly of section .data:
@@ -42,7 +42,7 @@ Disassembly of section .data:
   111743:	90                   	nop
 
 
-/tmp/tmpvu5ru4k8:     file format binary
+/tmp/tmpl0bfy8js:     file format binary
 
 
 Disassembly of section .data:
@@ -91,7 +91,7 @@ Disassembly of section .data:
   11342b:	c3                   	ret
 
 
-/tmp/tmpq1t54s__:     file format binary
+/tmp/tmpvc2nqr4b:     file format binary
 
 
 Disassembly of section .data:
@@ -656,7 +656,7 @@ Disassembly of section .data:
   11a21d:	8d 40 00             	lea    eax,[eax+0x0]
 
 
-/tmp/tmpvsltj3b_:     file format binary
+/tmp/tmpx0f6nflp:     file format binary
 
 
 Disassembly of section .data:
@@ -947,7 +947,7 @@ Disassembly of section .data:
   11a21d:	8d 40 00             	lea    eax,[eax+0x0]
 
 
-/tmp/tmpbyf4yvg1:     file format binary
+/tmp/tmp4i_pyr1j:     file format binary
 
 
 Disassembly of section .data:
@@ -1277,7 +1277,7 @@ Disassembly of section .data:
   11b647:	c3                   	ret
 
 
-/tmp/tmp8g4tlwgq:     file format binary
+/tmp/tmpc8kibdy8:     file format binary
 
 
 Disassembly of section .data:
@@ -1341,7 +1341,7 @@ Disassembly of section .data:
   11bb59:	e9 37 ff ff ff       	jmp    0x11ba95
 
 
-/tmp/tmppri7z5km:     file format binary
+/tmp/tmpdpw85440:     file format binary
 
 
 Disassembly of section .data:
@@ -1386,7 +1386,7 @@ Disassembly of section .data:
   11bdfe:	c3                   	ret
 
 
-/tmp/tmp_3xso1ag:     file format binary
+/tmp/tmpja0sn_qq:     file format binary
 
 
 Disassembly of section .data:
@@ -1562,7 +1562,7 @@ Disassembly of section .data:
   122e13:	c3                   	ret
 
 
-/tmp/tmp0axoypap:     file format binary
+/tmp/tmppz6lmfg9:     file format binary
 
 
 Disassembly of section .data:
@@ -1852,7 +1852,7 @@ Disassembly of section .data:
   123a3b:	c3                   	ret
 
 
-/tmp/tmpzmdkygsr:     file format binary
+/tmp/tmpsi4b7y_x:     file format binary
 
 
 Disassembly of section .data:
@@ -2653,7 +2653,7 @@ Disassembly of section .data:
   12e8e3:	90                   	nop
 
 
-/tmp/tmpxb4kb0va:     file format binary
+/tmp/tmp4p0isiw1:     file format binary
 
 
 Disassembly of section .data:
@@ -2672,7 +2672,7 @@ Disassembly of section .data:
   13237a:	c3                   	ret
 
 
-/tmp/tmpobnd_s0s:     file format binary
+/tmp/tmpy7l_66e2:     file format binary
 
 
 Disassembly of section .data:
@@ -2684,7 +2684,7 @@ Disassembly of section .data:
   132b71:	c3                   	ret
 
 
-/tmp/tmpoeofp2ew:     file format binary
+/tmp/tmpnc9s5xjq:     file format binary
 
 
 Disassembly of section .data:
@@ -2699,7 +2699,7 @@ Disassembly of section .data:
   132bf6:	c3                   	ret
 
 
-/tmp/tmpkamzsrwp:     file format binary
+/tmp/tmpupd8do_w:     file format binary
 
 
 Disassembly of section .data:
@@ -2892,7 +2892,7 @@ Disassembly of section .data:
   1331c6:	8b c0                	mov    eax,eax
 
 
-/tmp/tmp4ffwko2m:     file format binary
+/tmp/tmphllj42xs:     file format binary
 
 
 Disassembly of section .data:
@@ -3075,7 +3075,7 @@ Disassembly of section .data:
   1331c6:	8b c0                	mov    eax,eax
 
 
-/tmp/tmpjnphvynq:     file format binary
+/tmp/tmptn_qtavm:     file format binary
 
 
 Disassembly of section .data:
@@ -3084,7 +3084,7 @@ Disassembly of section .data:
   1341e8:	e9 6d 6e 00 00       	jmp    0x13b05a
 
 
-/tmp/tmpsa8gulv4:     file format binary
+/tmp/tmpysc9mn6h:     file format binary
 
 
 Disassembly of section .data:
@@ -3111,7 +3111,7 @@ Disassembly of section .data:
   1342c2:	8b c0                	mov    eax,eax
 
 
-/tmp/tmprplc8hn9:     file format binary
+/tmp/tmp2_jk0icv:     file format binary
 
 
 Disassembly of section .data:
@@ -3133,7 +3133,7 @@ Disassembly of section .data:
   134d1c:	c2 08 00             	ret    0x8
 
 
-/tmp/tmp17f5rjbq:     file format binary
+/tmp/tmp1_om5my_:     file format binary
 
 
 Disassembly of section .data:
@@ -3179,7 +3179,7 @@ Disassembly of section .data:
   139866:	c3                   	ret
 
 
-/tmp/tmpb1jgnto9:     file format binary
+/tmp/tmphy3rmdjv:     file format binary
 
 
 Disassembly of section .data:
@@ -3266,7 +3266,7 @@ Disassembly of section .data:
 	...
 
 
-/tmp/tmp_tckqmm1:     file format binary
+/tmp/tmpi72zida6:     file format binary
 
 
 Disassembly of section .data:
@@ -3291,7 +3291,7 @@ Disassembly of section .data:
 	...
 
 
-/tmp/tmph2b7vymg:     file format binary
+/tmp/tmpyng2qrfk:     file format binary
 
 
 Disassembly of section .data:
@@ -3327,7 +3327,7 @@ Disassembly of section .data:
   139feb:	c3                   	ret
 
 
-/tmp/tmpzj33mkie:     file format binary
+/tmp/tmpaimgx8zx:     file format binary
 
 
 Disassembly of section .data:
@@ -3381,7 +3381,7 @@ Disassembly of section .data:
   13ab17:	c3                   	ret
 
 
-/tmp/tmpwoyfi60q:     file format binary
+/tmp/tmphjsltl15:     file format binary
 
 
 Disassembly of section .data:
@@ -3415,7 +3415,7 @@ Disassembly of section .data:
   13ac5a:	8b c0                	mov    eax,eax
 
 
-/tmp/tmp0rfsqq2b:     file format binary
+/tmp/tmptd869snj:     file format binary
 
 
 Disassembly of section .data:
@@ -3435,7 +3435,7 @@ Disassembly of section .data:
   13ae88:	c3                   	ret
 
 
-/tmp/tmpw4qroo9q:     file format binary
+/tmp/tmpuixcc1_l:     file format binary
 
 
 Disassembly of section .data:
@@ -3748,7 +3748,7 @@ Disassembly of section .data:
   13b476:	c3                   	ret
 
 
-/tmp/tmp44n1ulx6:     file format binary
+/tmp/tmp6kfht5a5:     file format binary
 
 
 Disassembly of section .data:
@@ -3770,7 +3770,7 @@ Disassembly of section .data:
   13d0b0:	c3                   	ret
 
 
-/tmp/tmpfnu49osa:     file format binary
+/tmp/tmpq4zz2mak:     file format binary
 
 
 Disassembly of section .data:
@@ -4073,7 +4073,7 @@ Disassembly of section .data:
   13deab:	c3                   	ret
 
 
-/tmp/tmpyc25qy32:     file format binary
+/tmp/tmp9ci4lqvr:     file format binary
 
 
 Disassembly of section .data:
@@ -4091,7 +4091,7 @@ Disassembly of section .data:
   13deab:	c3                   	ret
 
 
-/tmp/tmpr_rvgmr0:     file format binary
+/tmp/tmp8vaj4x8o:     file format binary
 
 
 Disassembly of section .data:
@@ -4137,7 +4137,7 @@ Disassembly of section .data:
   13f3ee:	c3                   	ret
 
 
-/tmp/tmp3z9170c1:     file format binary
+/tmp/tmpq36fqhbq:     file format binary
 
 
 Disassembly of section .data:
@@ -4161,111 +4161,20 @@ Disassembly of section .data:
   13f68e:	cb                   	retf
   13f68f:	00 31                	add    BYTE PTR [ecx],dh
   13f691:	c0 c3 90             	rol    bl,0x90
-  13f694:	53                   	push   ebx
-  13f695:	52                   	push   edx
-  13f696:	83 3d 18 81 15 00 00 	cmp    DWORD PTR ds:0x158118,0x0
-  13f69d:	74 1d                	je     0x13f6bc
-  13f69f:	a1 78 b3 24 00       	mov    eax,ds:0x24b378
-  13f6a4:	80 78 42 00          	cmp    BYTE PTR [eax+0x42],0x0
-  13f6a8:	74 12                	je     0x13f6bc
-  13f6aa:	31 d2                	xor    edx,edx
-  13f6ac:	31 db                	xor    ebx,ebx
-  13f6ae:	8a 50 42             	mov    dl,BYTE PTR [eax+0x42]
-  13f6b1:	a1 70 b3 24 00       	mov    eax,ds:0x24b370
-  13f6b6:	4a                   	dec    edx
-  13f6b7:	e8 d8 3c ff ff       	call   0x133394
-  13f6bc:	31 c0                	xor    eax,eax
-  13f6be:	5a                   	pop    edx
-  13f6bf:	5b                   	pop    ebx
-  13f6c0:	c3                   	ret
-  13f6c1:	8d 40 00             	lea    eax,[eax+0x0]
-  13f6c4:	53                   	push   ebx
-  13f6c5:	52                   	push   edx
-  13f6c6:	83 3d 18 81 15 00 00 	cmp    DWORD PTR ds:0x158118,0x0
-  13f6cd:	74 20                	je     0x13f6ef
-  13f6cf:	a1 78 b3 24 00       	mov    eax,ds:0x24b378
-  13f6d4:	80 78 42 00          	cmp    BYTE PTR [eax+0x42],0x0
-  13f6d8:	74 15                	je     0x13f6ef
-  13f6da:	31 d2                	xor    edx,edx
-  13f6dc:	bb 01 00 00 00       	mov    ebx,0x1
-  13f6e1:	8a 50 42             	mov    dl,BYTE PTR [eax+0x42]
-  13f6e4:	a1 70 b3 24 00       	mov    eax,ds:0x24b370
-  13f6e9:	4a                   	dec    edx
-  13f6ea:	e8 a5 3c ff ff       	call   0x133394
-  13f6ef:	31 c0                	xor    eax,eax
-  13f6f1:	5a                   	pop    edx
-  13f6f2:	5b                   	pop    ebx
-  13f6f3:	c3                   	ret
-  13f6f4:	53                   	push   ebx
-  13f6f5:	52                   	push   edx
-  13f6f6:	a1 78 b3 24 00       	mov    eax,ds:0x24b378
-  13f6fb:	80 78 42 00          	cmp    BYTE PTR [eax+0x42],0x0
-  13f6ff:	74 12                	je     0x13f713
-  13f701:	31 d2                	xor    edx,edx
-  13f703:	8a 50 42             	mov    dl,BYTE PTR [eax+0x42]
-  13f706:	a1 80 b3 24 00       	mov    eax,ds:0x24b380
-  13f70b:	89 50 24             	mov    DWORD PTR [eax+0x24],edx
-  13f70e:	31 c0                	xor    eax,eax
-  13f710:	5a                   	pop    edx
-  13f711:	5b                   	pop    ebx
-  13f712:	c3                   	ret
-  13f713:	a1 7c b3 24 00       	mov    eax,ds:0x24b37c
-  13f718:	83 f8 02             	cmp    eax,0x2
-  13f71b:	74 31                	je     0x13f74e
-  13f71d:	a1 80 b3 24 00       	mov    eax,ds:0x24b380
-  13f722:	8b 50 1c             	mov    edx,DWORD PTR [eax+0x1c]
-  13f725:	89 d3                	mov    ebx,edx
-  13f727:	89 50 0c             	mov    DWORD PTR [eax+0xc],edx
-  13f72a:	8b 15 70 b3 24 00    	mov    edx,DWORD PTR ds:0x24b370
-  13f730:	8b 52 3c             	mov    edx,DWORD PTR [edx+0x3c]
-  13f733:	66 8b 14 5a          	mov    dx,WORD PTR [edx+ebx*2]
-  13f737:	c7 40 08 00 00 00 00 	mov    DWORD PTR [eax+0x8],0x0
-  13f73e:	81 e2 ff ff 00 00    	and    edx,0xffff
-  13f744:	c7 40 14 00 00 00 00 	mov    DWORD PTR [eax+0x14],0x0
-  13f74b:	89 50 10             	mov    DWORD PTR [eax+0x10],edx
-  13f74e:	31 c0                	xor    eax,eax
-  13f750:	5a                   	pop    edx
-  13f751:	5b                   	pop    ebx
-  13f752:	c3                   	ret
-  13f753:	90                   	nop
-  13f754:	52                   	push   edx
-  13f755:	a1 78 b3 24 00       	mov    eax,ds:0x24b378
-  13f75a:	8a 50 42             	mov    dl,BYTE PTR [eax+0x42]
-  13f75d:	80 fa 20             	cmp    dl,0x20
-  13f760:	73 04                	jae    0x13f766
-  13f762:	31 c0                	xor    eax,eax
-  13f764:	5a                   	pop    edx
-  13f765:	c3                   	ret
-  13f766:	88 d0                	mov    al,dl
-  13f768:	25 ff 00 00 00       	and    eax,0xff
-  13f76d:	e8 ee 95 ff ff       	call   0x138d60
-  13f772:	5a                   	pop    edx
-  13f773:	c3                   	ret
-  13f774:	a1 78 b3 24 00       	mov    eax,ds:0x24b378
-  13f779:	8a 40 42             	mov    al,BYTE PTR [eax+0x42]
-  13f77c:	25 ff 00 00 00       	and    eax,0xff
-  13f781:	e9 7e 99 ff ff       	jmp    0x139104
-  13f786:	8b c0                	mov    eax,eax
-  13f788:	52                   	push   edx
-  13f789:	8b 15 78 b3 24 00    	mov    edx,DWORD PTR ds:0x24b378
-  13f78f:	a1 80 b3 24 00       	mov    eax,ds:0x24b380
-  13f794:	8a 52 42             	mov    dl,BYTE PTR [edx+0x42]
-  13f797:	88 50 46             	mov    BYTE PTR [eax+0x46],dl
-  13f79a:	80 fa 40             	cmp    dl,0x40
-  13f79d:	76 04                	jbe    0x13f7a3
-  13f79f:	c6 40 46 40          	mov    BYTE PTR [eax+0x46],0x40
-  13f7a3:	31 c0                	xor    eax,eax
-  13f7a5:	5a                   	pop    edx
-  13f7a6:	c3                   	ret
-  13f7a7:	90                   	nop
-  13f7a8:	a1 78 b3 24 00       	mov    eax,ds:0x24b378
-  13f7ad:	8a 40 42             	mov    al,BYTE PTR [eax+0x42]
-  13f7b0:	25 ff 00 00 00       	and    eax,0xff
-  13f7b5:	e9 9a 99 ff ff       	jmp    0x139154
-  13f7ba:	8b c0                	mov    eax,eax
 
 
-/tmp/tmpu54lomzr:     file format binary
+/tmp/tmpxqq92wa7:     file format binary
+
+
+Disassembly of section .data:
+
+0013f690 <.data>:
+  13f690:	31 c0                	xor    eax,eax
+  13f692:	c3                   	ret
+  13f693:	90                   	nop
+
+
+/tmp/tmpfkyj_jo2:     file format binary
 
 
 Disassembly of section .data:
@@ -4537,7 +4446,7 @@ Disassembly of section .data:
   1409d7:	c3                   	ret
 
 
-/tmp/tmpj2brjm0r:     file format binary
+/tmp/tmpg5lb6ift:     file format binary
 
 
 Disassembly of section .data:
@@ -4582,7 +4491,7 @@ Disassembly of section .data:
   140cc1:	8d 40 00             	lea    eax,[eax+0x0]
 
 
-/tmp/tmp_h2vna8z:     file format binary
+/tmp/tmpciunrlve:     file format binary
 
 
 Disassembly of section .data:
@@ -4605,7 +4514,7 @@ Disassembly of section .data:
   141961:	8d 40 00             	lea    eax,[eax+0x0]
 
 
-/tmp/tmpt0y4889h:     file format binary
+/tmp/tmp5fb44ym4:     file format binary
 
 
 Disassembly of section .data:
@@ -4628,7 +4537,7 @@ Disassembly of section .data:
   142615:	c3                   	ret
 
 
-/tmp/tmpvo_2wd8l:     file format binary
+/tmp/tmpbqi256v3:     file format binary
 
 
 Disassembly of section .data:
@@ -5215,7 +5124,7 @@ Disassembly of section .data:
   144261:	c3                   	ret
 
 
-/tmp/tmpzcv67m8t:     file format binary
+/tmp/tmpwrobjft4:     file format binary
 
 
 Disassembly of section .data:
@@ -5254,7 +5163,7 @@ Disassembly of section .data:
   146520:	c3                   	ret
 
 
-/tmp/tmp2fngqfll:     file format binary
+/tmp/tmpp3ubak74:     file format binary
 
 
 Disassembly of section .data:
