@@ -83,6 +83,7 @@ COND={'e':'zf','ne':'!zf','l':'(sf!==of)','ge':'(sf===of)','le':'(zf||sf!==of)',
 def fl(sz,res,cfe='0',ofe='0'):   # flags from a result expression (already computed into t)
     sh=sz-1
     return 'zf=(%s)===0;sf=((%s)>>>%d&1)===1;cf=%s;of=%s;'%(zx('t',sz) if sz<32 else 't',zx('t',sz) if sz<32 else 't',sh,cfe,ofe)
+FT='if(R.H.ft&&!pc0)R.H.ft(0x%x);' if os.environ.get('FTR') else '%.0s'   # FTR=1: report every function entry to R.H.ft (debug builds only)
 CNT=os.environ.get('CNT')   # CNT=1: instruction-count scheduling of the timer ISR (see re/NOTES.md): every guest instruction decrements CD, TK() fires the ISR when the emulator's slice is over
 NCNT={0x13235e:12,0x132b72:16,0x132b68:16,0x132be2:6,0x132bf7:6,0x13423a:16,0x13423c:15,0x1341d0:6,0x1341ed:11,0x134cec:2,0x11bbec:16011,0x132c61:0}   # real instruction count inside each hand-written native (incl. its ret)
 NATCALLS=set()
@@ -120,6 +121,7 @@ def gen(a):
     if m=='cmc': return 'cf=!cf;'
     if m=='stc': return 'cf=true;'
     if m=='clc': return 'cf=false;'
+    if m=='lsl': return 'eax=R.S.dslim;zf=true;'   # DS limit, tracked by dos.mjs from int21/4A
     if m=='cwde': return 'eax=(eax<<16)>>16;'
     if m=='cbw': return 'eax=(eax&~0xffff)|(((eax<<24>>24))&0xffff);'
     if m=='leave': return 'esp=ebp;a_=rd32(esp);esp=(esp+4)|0;ebp=a_;'
@@ -341,7 +343,7 @@ def main():
         for a in s:
             m=ins[a][1]
             if (m=='jmp' or (m.startswith('j') and m[1:] in COND)) and re.match(r'^(0x)?[0-9a-f]+$',ins[a][2].split()[0]): lab.add(num(ins[a][2].split()[0]))
-        L=['export function f_%x(pc0){let pc=pc0||%s;for(;;){switch(pc){'%(e,hex(e))]; CS=[]   # CS: (address, case text) in address order
+        L=['export function f_%x(pc0){%slet pc=pc0||%s;for(;;){switch(pc){'%(e,FT%e,hex(e))]; CS=[]   # CS: (address, case text) in address order
         for a in s:
             try: g=gen(a)
             except Exception as ex: BAD.append((e,str(ex))); g='throw new Error("unhandled");'
@@ -364,7 +366,7 @@ def main():
                 inside={a for a,t in c}; fix=lambda t:re.sub(r'pc=(?!0x[0-9a-f]+;)([^;]+);continue;',r'return \1;',re.sub(r'return;','return -1;',re.sub(r'pc=(0x[0-9a-f]+);continue;',lambda m_:m_.group(0) if int(m_.group(1),16) in inside else 'return %s;'%m_.group(1),t)))
                 last=c[-1][0]; tail='' if ins[last][1] in('ret','jmp') or (nxt[last] not in s) else 'return %s;'%hex(nxt[last])
                 out_.append('function f_%x_%d(pc){for(;;){switch(pc){'%(e,k)+''.join(fix(t) for a,t in c)+tail+'default:throw new Error("pc "+pc.toString(16))}}}'%())
-            disp='export function f_%x(pc0){let pc=pc0||%s;for(;;){'%(e,hex(e))+'pc='+''.join('pc<%s?f_%x_%d(pc):'%(hex(ch[k+1][0][0]),e,k) for k in range(len(ch)-1))+'f_%x_%d(pc);if(pc<0)return;}}'%(e,len(ch)-1)
+            disp='export function f_%x(pc0){%slet pc=pc0||%s;for(;;){'%(e,FT%e,hex(e))+'pc='+''.join('pc<%s?f_%x_%d(pc):'%(hex(ch[k+1][0][0]),e,k) for k in range(len(ch)-1))+'f_%x_%d(pc);if(pc<0)return;}}'%(e,len(ch)-1)
             body.append('\n'.join(out_)+'\n'+disp)
     print('externals:',' '.join('%x'%x for x in sorted(EXTS)));print(len(IND),'indirect call/jmp sites:',' '.join('%x'%x for x in sorted(IND))[:300]);print(len(done),'functions',len(BAD),'unhandled');[print(" f_%x: %s"%b) for b in BAD]; print('called:',' '.join('%x'%x for x in sorted(done)))
     pre=open(os.environ['PRELUDE']).read() if os.environ.get('PRELUDE') else ''   # PRELUDE=file: JS appended to the module (native helpers that touch the registers / FN)

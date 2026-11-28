@@ -2,13 +2,13 @@
 // Same driver as re/rc/run.mjs: the MIDAS timer ISR is injected sched.ticks[k] times right after flip k returns. Used by worker.js (browser) and tools/rctest.mjs (node).
 import * as R from './x86rt.mjs';
 import * as G from './acme.gen.mjs';
-import { makePorts } from './dos.mjs';
+import { makePorts, makeDOS } from './dos.mjs';
 class Done extends Error {}
-export function runFrames(snap, bin, sched, n, onFrame) {
+export function runFrames(snap, bin, sched, n, onFrame, files = {}) {   // files = {lowercase name: Uint8Array} of the *.lzw / *.pak the demo opens
   snap.pages.forEach((p, i) => { if (p < R.m8.length) R.m8.set(bin.subarray(i * 4096, i * 4096 + 4096), p); });
   R.setPC53(true);
   const pal = new Uint8Array(768); let pi = 0;
-  const ports = makePorts(snap.inctr | 0); R.H.inp = ports.inp;
+  const ports = makePorts(snap.inctr | 0); R.H.inp = ports.inp; R.H.int = makeDOS(files, snap).int;
   R.H.out = (p, v) => { ports.out(p, v); if (p === 0x3c8) pi = (v & 255) * 3; else if (p === 0x3c9) { pal[pi % 768] = v & 63; pi++; } };
   R.H.ind = a => { const f = G.FN[a]; if (!f) throw new Error('ind to non-function 0x' + a.toString(16)); f(); };
   const isr = () => { const r = G.getRegs(); G.setRegs({ ...r, esp: (r.esp - 12) | 0 }); G.FN[0x136e68](); };
