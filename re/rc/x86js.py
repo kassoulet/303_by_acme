@@ -104,7 +104,9 @@ def cnt(a,g):
         if t in NATIVE: p+=g+'CD-=%d;NCL[%d]=(NCL[%d]|0)+1;'%(NCNT[t],t,t); return p
     return p+g
 def gen(a):
-    b,m,o=ins[a]; n=nxt[a]; ops=[x.strip() for x in re.split(r',(?![^\[]*\])',o)] if o else []
+    b,m,o=ins[a]; n=nxt[a]
+    if m in('ds','es','data16') and o: m,_,o=o.partition(' ')   # prefix printed as a mnemonic of its own (flat model: ignore)
+    ops=[x.strip() for x in re.split(r',(?![^\[]*\])',o)] if o else []
     if b[0]==0x9b and len(b)>1 and 0xd8<=b[1]<=0xdf: b=b[1:]   # fwait-prefixed fstenv/fsave/fstcw
     if b[0]>=0xd8 and b[0]<=0xdf: return fpu(a,b,m,o)
     if len(ops)==2 and m not in('lea','movzx','movsx'):   # a bare memory operand takes the size of the register operand
@@ -227,6 +229,10 @@ def gen(a):
         return 'r_=%s;esp=(esp-4)|0;R.ind(r_);'%get(opnd(ops[0]))
     if m=='call':
         t=num(ops[0].split()[0]); return ('R.S.rpc=0x%x;R.S.rfn=@E@;'%n if 'PRESENT' in NATIVE[t] else '')+NATIVE[t] if t in NATIVE else 'esp=(esp-4)|0;f_%x();'%t
+    if m=='retf': return 'esp=(esp+8)|0;return;'   # far return: pop eip+cs (never reached in the demo run)
+    if m=='loop': return 'ecx=(ecx-1)|0;if(ecx!==0){pc=%s;continue;}'%hex(num(ops[0].split()[0]))
+    if m in('repz','repe') and ops and ops[0].startswith('cmps'):   # byte compare, DF clear; flags of the last compare
+        return 'while(ecx!==0){a_=rd8(esi);b_=rd8(edi);esi=(esi+1)|0;edi=(edi+1)|0;ecx=(ecx-1)|0;q_=a_-b_;t=q_&255;cf=q_<0;zf=t===0;sf=(t>>>7&1)===1;of=(((a_^b_)&(a_^t))>>>7&1)===1;if(!zf)break;}'
     if m=='ret': k=num(ops[0]) if ops else 0; return 'esp=(esp+%d)|0;return;'%(4+k)
     raise Exception('unhandled %s %s @%x'%(m,o,a))
 def fpu(a,b,m,o):

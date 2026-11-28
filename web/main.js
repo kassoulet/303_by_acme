@@ -3,13 +3,18 @@ const $=id=>document.getElementById(id),cvs=$('c'),ctx=cvs.getContext('2d');
 const OFF=+(new URLSearchParams(location.search).get('off')||0);   // picture-vs-music offset in s (sync is calibrated by eye, see README)
 const dur=244.87,v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=URL.createObjectURL(await (await fetch('assets/video.webm')).blob());   // blob: seeking works even on servers without Range (python http.server)
 // Recompiled part: frames 1..5207 (all but frame 0, ~2..245 s) are computed in a worker by the static recompile of 303.EXE (web/recompile); the recorded video only covers frame 0 and the lead-in (and is the fallback until a frame is computed).
-const RC={fr:[],pal:[],mt:await (await fetch('recompile/mt.json')).json(),n:0};let useRC=true,rcShown=-1;const rcImg=ctx.createImageData(320,200);
-const rcFrame=t=>{if(t<RC.mt[1])return -1;let lo=1,hi=RC.mt.length-1;if(t>=RC.mt[hi]+0.04)return -1;while(lo<hi){const m=(lo+hi+1)>>1;if(RC.mt[m]<=t)lo=m;else hi=m-1;}return RC.fr[lo]?lo:-1;};
-try{const w=new Worker('recompile/worker.js',{type:'module'});w.onmessage=e=>{const m=e.data;if(m.k){RC.fr[m.k]=m.fr;RC.pal[m.k]=m.pal;RC.n=m.k;}};w.onerror=e=>console.error('recompile worker',e);}catch(e){console.error(e);}
+// Frames are kept deflate-compressed (CompressionStream, ~0.5x of the 64000 B indices; 5207 raw frames would be 333 MB) and only a window around the playhead is inflated (DEC), so seek keeps working over the whole range.
+const RC={fr:[],pal:[],mt:await (await fetch('recompile/mt.json')).json(),n:0,bytes:0},DEC=new Map(),busy=new Set();let useRC=true,rcShown=-1,lastPal=null;const rcImg=ctx.createImageData(320,200);
+const zip=async(fr,fmt,mode)=>{const s=new Blob([fr]).stream().pipeThrough(new (mode?CompressionStream:DecompressionStream)(fmt));return new Uint8Array(await new Response(s).arrayBuffer());};
+const store=async(k,fr,pal)=>{if(lastPal&&lastPal.every((v,i)=>v===pal[i]))pal=lastPal;else lastPal=pal;RC.pal[k]=pal;const z=await zip(fr,'deflate-raw',true);RC.fr[k]=z;RC.bytes+=z.length;RC.n=Math.max(RC.n,k);};
+const want=k=>{if(k<1||!RC.fr[k]||DEC.has(k)||busy.has(k))return;busy.add(k);zip(RC.fr[k],'deflate-raw',false).then(f=>{DEC.set(k,f);busy.delete(k);});};
+const rcFrame=t=>{if(t<RC.mt[1])return -1;let lo=1,hi=RC.mt.length-1;if(t>=RC.mt[hi]+0.04)return -1;while(lo<hi){const m=(lo+hi+1)>>1;if(RC.mt[m]<=t)lo=m;else hi=m-1;}return lo;};
+try{const w=new Worker('recompile/worker.js',{type:'module'});w.onmessage=e=>{const m=e.data;if(m.k)store(m.k,m.fr,m.pal);};w.onerror=e=>console.error('recompile worker',e);}catch(e){console.error(e);}
 const draw=sec=>{const t=Math.max(0,Math.min(dur,sec+OFF));if(playing){if(v.paused)v.play().catch(()=>{});if(Math.abs(v.currentTime-t)>0.2)v.currentTime=t;}
   else{if(!v.paused)v.pause();if(Math.abs(v.currentTime-t)>0.01)v.currentTime=t;}
   const k=useRC?rcFrame(t):-1;
-  if(k>0){const f=RC.fr[k],p=RC.pal[k],im=rcImg.data;for(let i=0;i<64000;i++){const c=f[i]*3,o=i*4;im[o]=p[c]*255/63;im[o+1]=p[c+1]*255/63;im[o+2]=p[c+2]*255/63;im[o+3]=255;}ctx.putImageData(rcImg,0,0);rcShown=k;return;}
+  if(k>0){for(let j=k;j<k+40;j++)want(j);for(const j of DEC.keys())if(j<k-8||j>k+80)DEC.delete(j);}
+  if(k>0&&DEC.has(k)){const f=DEC.get(k),p=RC.pal[k],im=rcImg.data;for(let i=0;i<64000;i++){const c=f[i]*3,o=i*4;im[o]=p[c]*255/63;im[o+1]=p[c+1]*255/63;im[o+2]=p[c+2]*255/63;im[o+3]=255;}ctx.putImageData(rcImg,0,0);rcShown=k;return;}
   rcShown=-1;if(v.readyState>=2)ctx.drawImage(v,0,0,320,200);};
 let playing=false,tBase=0,wall0=0,cp=null,ac=null,buf=null,ended=false,seekAt=-1,started=false,muted=false;
 const now=()=>performance.now()/1000,cur=()=>playing?Math.min(dur,tBase+(now()-wall0)):tBase;
@@ -19,12 +24,12 @@ async function initAudio(){
   ac=new AudioContext();cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
   cp.gain.connect(ac.destination);await new Promise(r=>cp.onInitialized(r));
   buf=await (await fetch('assets/music.ptm')).arrayBuffer();
-  cp.onProgress(m=>{if(!playing||now()-seekAt<0.15)return;const p=m.pos-((ac.outputLatency||0)+(ac.baseLatency||0));if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
+  cp.onProgress(m=>{window.apos=m.pos;window.apos_at=now();if(!playing||now()-seekAt<0.15)return;const p=m.pos-((ac.outputLatency||0)+(ac.baseLatency||0));if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
   cp.onEnded(()=>{playing=false;ended=true;tBase=dur;sync();});cp.play(buf);
 }
 function sync(){$('pp').textContent=playing?'Pause':'Play';}
 async function play(){
-  if(!started){started=true;$('go').remove();await initAudio().catch(e=>console.error(e));tBase=0;}
+  if(!started){started=true;$('go').remove();const t0=tBase;await initAudio().catch(e=>console.error(e));tBase=t0;if(t0>0&&cp){seekAt=now();cp.setPos(t0);}}
   else if(cp&&ended){ended=false;tBase=0;cp.play(buf);}else if(cp)cp.unpause();
   if(tBase>=dur-0.05)seek(0);playing=true;wall0=now();ac&&ac.resume();sync();
 }
@@ -40,5 +45,5 @@ addEventListener('keydown',e=>{const k=e.key,big=e.shiftKey?10:5;
   if(k===' '){e.preventDefault();toggle();}else if(k==='ArrowLeft')seek(cur()-big);else if(k==='ArrowRight')seek(cur()+big);
   else if(k==='Home')seek(0);else if(k==='End')seek(dur-1);else if(k==='f'||k==='F')$('fs').click();
   else if(k==='m'||k==='M'){muted=!muted;cp&&cp.setVol(muted?0:1);}});
-function loop(){const t=cur();if(!drag)sk.value=Math.round(t*10);$('tm').textContent=fmt(t)+' / '+fmt(dur);$('rc').textContent=(useRC?'recompiled frames: '+RC.n+'/'+(RC.mt.length-1)+' computed':'recompile off')+(rcShown>0?' - showing recompile frame '+rcShown:' - showing recorded video');draw(t);requestAnimationFrame(loop);}
-$('go').textContent='Click or press Space to start (sound on)';window.demoReady=true;window.seekTo=seek;const q0=new URLSearchParams(location.search).get("t");tBase=+(q0||0);if(q0!==null)$('go').style.display='none';loop();
+function loop(){const t=cur();if(!drag)sk.value=Math.round(t*10);$('tm').textContent=fmt(t)+' / '+fmt(dur);$('rc').textContent=(useRC?'recompiled frames: '+RC.n+'/'+(RC.mt.length-1)+' computed ('+(RC.bytes/1048576).toFixed(0)+' MB compressed)':'recompile off')+(rcShown>0?' - showing recompile frame '+rcShown:' - showing recorded video');draw(t);requestAnimationFrame(loop);}
+$('go').textContent='Click or press Space to start (sound on)';window.demoReady=true;window.seekTo=seek;window.RC=RC;window.shown=()=>rcShown;window.wantFrame=t=>rcFrame(t);const q0=new URLSearchParams(location.search).get("t");tBase=+(q0||0);if(q0!==null)$('go').style.display='none';loop();

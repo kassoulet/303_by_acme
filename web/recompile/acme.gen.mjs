@@ -3559,7 +3559,7 @@ case 0x13f68a:/*pop ebp*/ a_=rd32(esp);esp=(esp+4)|0;ebp=(a_)|0;
 case 0x13f68b:/*pop ebx*/ a_=rd32(esp);esp=(esp+4)|0;ebx=(a_)|0;
 case 0x13f68c:/*pop ebx*/ a_=rd32(esp);esp=(esp+4)|0;ebx=(a_)|0;
 case 0x13f68d:/*pop edx*/ a_=rd32(esp);esp=(esp+4)|0;edx=(a_)|0;
-case 0x13f68e:/*retf */ throw new Error("unhandled");
+case 0x13f68e:/*retf */ esp=(esp+8)|0;return;
 case 0x13f68f:/*add BYTE PTR [ecx],dh*/ a_=rd8((ecx|0));b_=((edx>>8)&0xff);q_=a_+b_+0;t=q_&0xff;wr8((ecx|0),t);
 case 0x13f690:/*xor eax,eax*/ a_=(eax)>>>0;b_=(eax)>>>0;t=(a_^b_)|0;eax=(t)|0;
 case 0x13f692:/*ret */ esp=(esp+4)|0;return;
@@ -7362,7 +7362,7 @@ case 0x134ce4:/*pop eax*/ a_=rd32(esp);esp=(esp+4)|0;eax=(a_)|0;
 case 0x134ce5:/*mov ah,0x4c*/ eax=(eax&~0xff00)|(((76)&0xff)<<8);
 case 0x134ce7:/*int 0x21*/ {const o=R.H.int(0x21,eax,ebx,ecx,edx,esi,edi,cf);eax=o[0];ebx=o[1];ecx=o[2];edx=o[3];esi=o[4];edi=o[5];cf=o[6];}
 case 0x134ce9:/*lea eax,[eax+0x0]*/ eax=((eax+0x0|0))|0;
-case 0x134cec:/*data16 mov ds,WORD PTR cs:0x134cf5*/ throw new Error("unhandled");
+case 0x134cec:/*data16 mov ds,WORD PTR cs:0x134cf5*/ 
 case 0x134cf4:/*ret */ esp=(esp+4)|0;return;
 default:throw new Error("pc "+pc.toString(16))}}}
 export function f_13f3ef(pc0){let pc=pc0||0x13f3ef;for(;;){switch(pc){
@@ -7372,8 +7372,8 @@ case 0x13f3f1:/*push ebx*/ r_=ebx;esp=(esp-4)|0;wr32(esp,r_);
 case 0x13f3f2:/*push es*/ esp=(esp-4)|0;wr32(esp,0x10);
 case 0x13f3f3:/*mov dh,dl*/ edx=(edx&~0xff00)|((((edx&0xff))&0xff)<<8);
 case 0x13f3f5:/*mov dl,al*/ edx=(edx&~0xff)|(((eax&0xff))&0xff);
-case 0x13f3f7:/*ds mov esi,0x15b354*/ throw new Error("unhandled");
-case 0x13f3fd:/*ds mov edi,0x15b35a*/ throw new Error("unhandled");
+case 0x13f3f7:/*ds mov esi,0x15b354*/ esi=(1422164)|0;
+case 0x13f3fd:/*ds mov edi,0x15b35a*/ edi=(1422170)|0;
 case 0x13f403:/*mov ebx,edi*/ ebx=(edi)|0;
 case 0x13f405:/*mov al,dl*/ eax=(eax&~0xff)|(((edx&0xff))&0xff);
 case 0x13f407:/*cmp esi,edi*/ a_=(esi)>>>0;b_=(edi)>>>0;q_=a_-b_-0;t=q_|0;cf=q_<0;of=(((a_^b_)&(a_^t))>>>31&1)===1;zf=(t)===0;sf=((t>>>31)&1)===1;
@@ -7494,7 +7494,7 @@ case 0x139fdf:/*pop ebx*/ a_=rd32(esp);esp=(esp+4)|0;ebx=(a_)|0;
 case 0x139fe0:/*pop ebx*/ a_=rd32(esp);esp=(esp+4)|0;ebx=(a_)|0;
 case 0x139fe1:/*pop ebx*/ a_=rd32(esp);esp=(esp+4)|0;ebx=(a_)|0;
 case 0x139fe2:/*mov WORD PTR [ebx+0x6],ax*/ wr16((ebx+0x6|0),(eax&0xffff));
-case 0x139fe6:/*data16 mov WORD PTR [ebx],es*/ throw new Error("unhandled");
+case 0x139fe6:/*data16 mov WORD PTR [ebx],es*/ wr16((ebx|0),0x10);
 case 0x139fe9:/*pop es*/ esp=(esp+4)|0;
 case 0x139fea:/*pop ebp*/ a_=rd32(esp);esp=(esp+4)|0;ebp=(a_)|0;
 case 0x139feb:/*ret */ esp=(esp+4)|0;return;
@@ -19343,7 +19343,7 @@ case 0x13af0d:/*cld */
 case 0x13af0e:/*mov esi,DWORD PTR [ebp+0x8]*/ esi=(rd32((ebp+0x8|0)))|0;
 case 0x13af11:/*mov edi,DWORD PTR [ebp+0xc]*/ edi=(rd32((ebp+0xc|0)))|0;
 case 0x13af14:/*mov ecx,DWORD PTR [ebp+0x10]*/ ecx=(rd32((ebp+0x10|0)))|0;
-case 0x13af17:/*repz cmps BYTE PTR ds:[esi],BYTE PTR es:[edi]*/ throw new Error("unhandled");
+case 0x13af17:/*repz cmps BYTE PTR ds:[esi],BYTE PTR es:[edi]*/ while(ecx!==0){a_=rd8(esi);b_=rd8(edi);esi=(esi+1)|0;edi=(edi+1)|0;ecx=(ecx-1)|0;q_=a_-b_;t=q_&255;cf=q_<0;zf=t===0;sf=(t>>>7&1)===1;of=(((a_^b_)&(a_^t))>>>7&1)===1;if(!zf)break;}
 case 0x13af19:/*test ecx,ecx*/ a_=(ecx)>>>0;b_=(ecx)>>>0;t=(a_&b_)|0;cf=false;of=false;zf=(t)===0;sf=((t>>>31)&1)===1;
 case 0x13af1b:/*jne 0x13af24*/ if(!zf){pc=0x13af24;continue;}
 case 0x13af1d:/*mov eax,0x1*/ eax=(1)|0;
@@ -20491,7 +20491,7 @@ case 0x13f4d0:/*lods al,BYTE PTR ds:[esi]*/ eax=rd32(esi);esi=(esi+4)|0;
 case 0x13f4d1:/*test al,al*/ a_=(eax&0xff);b_=(eax&0xff);t=(a_&b_)&0xff;cf=false;of=false;zf=(t&0xff)===0;sf=((t>>>7)&1)===1;
 case 0x13f4d3:/*je 0x13f4db*/ if(zf){pc=0x13f4db;continue;}
 case 0x13f4d5:/*stos WORD PTR es:[edi],ax*/ wr16(edi,eax);edi=(edi+2)|0;
-case 0x13f4d7:/*loop 0x13f4d0*/ throw new Error("unhandled");
+case 0x13f4d7:/*loop 0x13f4d0*/ ecx=(ecx-1)|0;if(ecx!==0){pc=0x13f4d0;continue;}
 case 0x13f4d9:/*jmp 0x13f4e0*/ pc=0x13f4e0;continue;
 case 0x13f4db:/*mov al,0x20*/ eax=(eax&~0xff)|((32)&0xff);
 case 0x13f4dd:/*rep stos WORD PTR es:[edi],ax*/ while(ecx!==0){wr16(edi,eax);edi=(edi+2)|0;ecx=(ecx-1)|0;}
