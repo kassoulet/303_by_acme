@@ -22,7 +22,8 @@ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 async function initAudio(){
   const {ChiptuneJsPlayer}=await import('./vendor/chiptune3.js');
   ac=new AudioContext();cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
-  cp.gain.connect(ac.destination);await new Promise(r=>cp.onInitialized(r));
+  cp.gain.gain.value=0.65;cp.gain.connect(ac.destination);   // libopenmpt float peaks at 1.48 with the vocals: -3.7 dB avoids hard clipping in the browser output
+  await new Promise(r=>cp.onInitialized(r));
   buf=await (await fetch('assets/music.ptm')).arrayBuffer();
   cp.onProgress(m=>{window.apos=m.pos;window.apos_at=now();if(!playing||now()-seekAt<0.15)return;const p=m.pos-((ac.outputLatency||0)+(ac.baseLatency||0));if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
   cp.onEnded(()=>{playing=false;ended=true;tBase=dur;sync();});cp.play(buf);
