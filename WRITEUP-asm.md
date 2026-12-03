@@ -281,7 +281,8 @@ clipper 0x12acf0 per frame at 1:30) into a buffer of *counts*, not colours; the 
 11bfee: jne  0x11bfd3
 ```
 
-Each step stamps a small cross-shaped brush (1 / 1 2 1 / 1) with **three unaligned dword adds**: `0x10201` adds 1, 2, 1 to three
+Each step stamps a small cross-shaped brush (1 / 1 2 1 / 1) with **three unaligned dword adds** (the branch for negative slopes,
+0x11bff2, stamps a slightly taller one with four): `0x10201` adds 1, 2, 1 to three
 consecutive bytes, `0x100` adds 1 to the middle one. The fraction lives in the top half of `ebx` so the carry out of bit 31 *is* the
 "step y" decision, with no compare. There is no saturation: the clipper (0x12acf0) keeps lines 3 pixels away from the borders so the
 brush never leaves the buffer, and the palette ramps cover the counts that occur. The y-major routine 0x11bf7e stamps the same brush
@@ -314,8 +315,9 @@ The photo scenes (vic, statix at 1:07 and 2:38) get animated grain:
 11c7db: jmp  0x11c7aa
 ```
 
-The pixels of these scenes use only values 0-127, so a signed byte add of signed noise leaves the result with bit 7 clear whenever it
-is in range: one `js` (not taken) is the whole fast path. When it is taken, the overflow flag tells the two cases apart: `jl` (SF != OF)
+The routine works on pixel values 0-127 (it saturates at 0x7f): in these scenes it runs on the blurred photo buffer (0x15fda8, call at
+0x115a9e) and the finished frames also use entries above 127 (the object and text drawn over the photo). A signed byte add of signed noise then leaves
+the result with bit 7 clear whenever it is in range: one `js` (not taken) is the whole fast path. When it is taken, the overflow flag tells the two cases apart: `jl` (SF != OF)
 means the true sum went below 0, otherwise it went above 127. `mov si,ax` picks a random window of the noise table by replacing only the
 low half of the pointer; the routine does this four times per frame, one quarter of the screen each.
 

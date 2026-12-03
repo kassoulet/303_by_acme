@@ -473,15 +473,17 @@ colours; the palette turns counts into light. The x-major line:</p>
 11bfed: dec  ecx
 11bfee: jne  0x11bfd3</code></pre>
 <p>Each step stamps a small cross-shaped brush (1 / 1 2 1 / 1) with
-<strong>three unaligned dword adds</strong>: <code>0x10201</code> adds
-1, 2, 1 to three consecutive bytes, <code>0x100</code> adds 1 to the
-middle one. The fraction lives in the top half of <code>ebx</code> so
-the carry out of bit 31 <em>is</em> the "step y" decision, with no
-compare. There is no saturation: the clipper (0x12acf0) keeps lines 3
-pixels away from the borders so the brush never leaves the buffer, and
-the palette ramps cover the counts that occur. The y-major routine
-0x11bf7e stamps the same brush with the roles swapped; 0x11bdff fills
-spans with <code>add [edi],0x10201</code> the same way.</p>
+<strong>three unaligned dword adds</strong> (the branch for negative
+slopes, 0x11bff2, stamps a slightly taller one with four):
+<code>0x10201</code> adds 1, 2, 1 to three consecutive bytes,
+<code>0x100</code> adds 1 to the middle one. The fraction lives in the
+top half of <code>ebx</code> so the carry out of bit 31 <em>is</em> the
+"step y" decision, with no compare. There is no saturation: the clipper
+(0x12acf0) keeps lines 3 pixels away from the borders so the brush never
+leaves the buffer, and the palette ramps cover the counts that occur.
+The y-major routine 0x11bf7e stamps the same brush with the roles
+swapped; 0x11bdff fills spans with <code>add [edi],0x10201</code> the
+same way.</p>
 <p><img src="figures/glow.png" alt="glow lines" /></p>
 <p><em>Frame 2850 and an 8x zoom: every line is a soft 3-pixel-wide
 stroke, and crossings add up.</em></p>
@@ -505,11 +507,14 @@ grain:</p>
 11c7d7: jmp  0x11c7aa
 11c7d9: xor  al,al
 11c7db: jmp  0x11c7aa</code></pre>
-<p>The pixels of these scenes use only values 0-127, so a signed byte
-add of signed noise leaves the result with bit 7 clear whenever it is in
-range: one <code>js</code> (not taken) is the whole fast path. When it
-is taken, the overflow flag tells the two cases apart: <code>jl</code>
-(SF != OF) means the true sum went below 0, otherwise it went above 127.
+<p>The routine works on pixel values 0-127 (it saturates at 0x7f): in
+these scenes it runs on the blurred photo buffer (0x15fda8, call at
+0x115a9e) and the finished frames also use entries above 127 (the object
+and text drawn over the photo). A signed byte add of signed noise then
+leaves the result with bit 7 clear whenever it is in range: one
+<code>js</code> (not taken) is the whole fast path. When it is taken,
+the overflow flag tells the two cases apart: <code>jl</code> (SF != OF)
+means the true sum went below 0, otherwise it went above 127.
 <code>mov si,ax</code> picks a random window of the noise table by
 replacing only the low half of the pointer; the routine does this four
 times per frame, one quarter of the screen each.</p>

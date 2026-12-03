@@ -122,9 +122,10 @@ which sequence was not traced.
 
 ### 3.6 Photos with grain and blur (scenes 4 and 12)
 
-A digitised photograph (vic's portrait in scene 12) is the background; a 3D object turns in front of it; 0x11c789 adds animated film
-grain with a single-branch saturating add, four random windows of a noise table per frame (asm section 6); 0x11c91d blurs. The pixel
-values of these scenes stay in 0..127, which is what makes the grain's one-branch test possible.
+A digitised photograph (vic's portrait in scene 12) is the background. Each frame, 0x11c91d blurs it into a buffer (0x15fda8) with a
+window width computed per frame (`|x| + 1`, 0x115a74), so the focus changes; 0x11c789 adds animated film grain to that buffer with a
+single-branch saturating add, four random windows of a noise table per frame (asm section 6); a 3D object turns in front of it
+*(from the picture)*. The grain keeps the photo in palette entries 0-127, which is what makes its one-branch test possible.
 
 ![grain](figures/grain.png)
 

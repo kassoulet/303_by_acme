@@ -392,11 +392,13 @@ traced.</p>
 <h3 id="36-photos-with-grain-and-blur-scenes-4-and-12">3.6 Photos with
 grain and blur (scenes 4 and 12)</h3>
 <p>A digitised photograph (vic's portrait in scene 12) is the
-background; a 3D object turns in front of it; 0x11c789 adds animated
-film grain with a single-branch saturating add, four random windows of a
-noise table per frame (asm section 6); 0x11c91d blurs. The pixel values
-of these scenes stay in 0..127, which is what makes the grain's
-one-branch test possible.</p>
+background. Each frame, 0x11c91d blurs it into a buffer (0x15fda8) with
+a window width computed per frame (<code>|x| + 1</code>, 0x115a74), so
+the focus changes; 0x11c789 adds animated film grain to that buffer with
+a single-branch saturating add, four random windows of a noise table per
+frame (asm section 6); a 3D object turns in front of it <em>(from the
+picture)</em>. The grain keeps the photo in palette entries 0-127, which
+is what makes its one-branch test possible.</p>
 <p><img src="figures/grain.png" alt="grain" /></p>
 <h3 id="37-3d-scenes-3-4-9-18">3.7 3D (scenes 3, 4, 9-18)</h3>
 <p>The 3D engine is C (about 0x122be0-0x12902c; its busiest routine,
