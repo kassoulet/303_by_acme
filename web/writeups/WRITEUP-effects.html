@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>303 (Acme, 1997) - the demo, its scenes and how they are
+drawn</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+  :root{--bg:#fff;--fg:#1d1d22;--mut:#666;--ac:#c4155a;--code:#f3f3f6;--bd:#d8d8e0}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b0b10;--fg:#d8d8e0;--mut:#9a9aa8;--ac:#ff6a9a;--code:#17171f;--bd:#33333f}}
+  *{box-sizing:border-box}
+  body{margin:0 auto;max-width:62rem;padding:0 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+  #wunav{display:flex;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--bd);font-size:14px}
+  a{color:var(--ac)}
+  h1,h2,h3,h4{line-height:1.25;margin-top:1.8em}
+  img{max-width:100%;height:auto;image-rendering:auto}
+  pre{background:var(--code);border:1px solid var(--bd);border-radius:4px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.4}
+  code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}
+  pre code{background:none;padding:0;overflow-wrap:normal}
+  table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+  td,th{border:1px solid var(--bd);padding:4px 8px}
+  blockquote{border-left:3px solid var(--bd);margin-left:0;padding-left:14px;color:var(--mut)}
+  #TOC{font-size:14px}#TOC ul{padding-left:1.2em}
+  #TOC>ul{padding-left:0;list-style:none}
+  details#toc-box{margin:12px 0}
+  </style>
+</head>
+<body>
+<nav id="wunav"><a href="../index.html">&larr; the demo</a> <a href="WRITEUP-asm.html">asm</a> <a href="WRITEUP-effects.html">effects</a> <a href="https://github.com/kassoulet/303_by_acme">README on GitHub</a></nav>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a
+href="#303-acme-1997---the-demo-its-scenes-and-how-they-are-drawn"
+id="toc-303-acme-1997---the-demo-its-scenes-and-how-they-are-drawn">303
+(Acme, 1997) - the demo, its scenes and how they are drawn</a>
+<ul>
+<li><a href="#0-at-a-glance" id="toc-0-at-a-glance">0. At a
+glance</a></li>
+<li><a href="#1-display-timing-script"
+id="toc-1-display-timing-script">1. Display, timing, script</a></li>
+<li><a href="#2-the-scenes" id="toc-2-the-scenes">2. The scenes</a></li>
+<li><a href="#3-techniques" id="toc-3-techniques">3. Techniques</a>
+<ul>
+<li><a href="#31-colour-arithmetic-by-table"
+id="toc-31-colour-arithmetic-by-table">3.1 Colour arithmetic by
+table</a></li>
+<li><a href="#32-the-opening-tunnel-scene-1"
+id="toc-32-the-opening-tunnel-scene-1">3.2 The opening tunnel (scene
+1)</a></li>
+<li><a href="#33-picture-in-picture-scenes-2-and-16"
+id="toc-33-picture-in-picture-scenes-2-and-16">3.3 Picture in picture
+(scenes 2 and 16)</a></li>
+<li><a href="#34-glow-lines-scenes-2-6-8-11-13"
+id="toc-34-glow-lines-scenes-2-6-8-11-13">3.4 Glow lines (scenes 2, 6,
+8, 11, 13)</a></li>
+<li><a href="#35-video-scenes-5-16-19"
+id="toc-35-video-scenes-5-16-19">3.5 Video (scenes 5, 16, 19)</a></li>
+<li><a href="#36-photos-with-grain-and-blur-scenes-4-and-12"
+id="toc-36-photos-with-grain-and-blur-scenes-4-and-12">3.6 Photos with
+grain and blur (scenes 4 and 12)</a></li>
+<li><a href="#37-3d-scenes-3-4-9-18" id="toc-37-3d-scenes-3-4-9-18">3.7
+3D (scenes 3, 4, 9-18)</a></li>
+<li><a href="#38-the-end-scene-20" id="toc-38-the-end-scene-20">3.8 The
+end (scene 20)</a></li>
+</ul></li>
+<li><a href="#4-assets" id="toc-4-assets">4. Assets</a></li>
+<li><a href="#5-how-this-was-found" id="toc-5-how-this-was-found">5. How
+this was found</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="303-acme-1997---the-demo-its-scenes-and-how-they-are-drawn">303
+(Acme, 1997) - the demo, its scenes and how they are drawn</h1>
+<p><em>303</em> is a four-minute DOS demo by <strong>Acme</strong> "and
+people", released at the x97 demo competition on 6 April 1997 (from
+<code>303.NFO</code>). The demo's own credits read "statix code" (frame
+1550) and "vic music" (frame 3050); the NFO adds "that was vic's voice
+you heard. Is this the first original song-demo? :)", design and
+graphics by AAP, and Harlequin as "the breakdancer in the demo". A
+string in the executable names the code base
+<code>MUSTARD - demo by Alex statix Evans (c) Copyright 1997</code>, and
+the data files are named after condiments: <code>GARLIC.PAK</code> (the
+music), <code>KETCHUP.PAK</code> (the vocals), <code>MUSTARD.PAK</code>
+(pictures and tables).</p>
+<p>This document is about <em>what the demo draws and how</em>. The
+asm-level details are in <a href="WRITEUP-asm.html">WRITEUP-asm.md</a>;
+how exact the port is, in the README. Addresses are linear addresses in
+the loaded image (code at 0x110000, data at 0x150000, see the asm
+write-up). Facts read from the code are given with their address;
+descriptions that come only from looking at the frames are marked
+<em>(from the picture)</em>.</p>
+<h2 id="0-at-a-glance">0. At a glance</h2>
+<p><img src="figures/parts.png" alt="one frame per scene" /></p>
+<p><em>Figure: one frame of each scene, rendered by the port (bit-exact
+against the emulated original). Times are music time.</em></p>
+<h2 id="1-display-timing-script">1. Display, timing, script</h2>
+<ul>
+<li><strong>Mode 13h, 320x200, 256 colours.</strong> Every scene draws
+into a 64 000-byte buffer in memory and the frame is copied to 0xA0000
+with <code>rep movsd</code> (0x11bbec). The palette is written through
+the DAC ports by 0x11019c, which also applies a global brightness
+(palette fades to black or white are a level moving toward a target once
+per timer tick, 0x110124). The pixels are not square: the port shows the
+320x200 picture at 4:3, as a VGA monitor did.</li>
+<li><strong>The clock is the music.</strong> MIDAS reprograms the PC
+timer to 70 Hz. At each tick the demo's callback (0x11bc01, asm write-up
+section 11) reads the song position into <code>order*64 + row</code> at
+0x19b844, advances tick counters, steps the palette fade and calls the
+current scene's own tick function. Scenes run their frame loops until
+that position reaches a given value, and the main function 0x130aa4 is a
+straight list of scene calls separated by waits on positions
+(<code>cmp [0x19b844],0x60</code>, <code>0x480</code>,
+<code>0x540</code>, <code>0x680</code>, <code>0x740</code>, ...). A slow
+PC draws fewer frames but stays on the music.</li>
+<li><strong>The vocals.</strong> <code>KETCHUP.PAK</code> holds 43
+samples (beeps, beats, vic's voice) as MPEG-1 Layer II, which "Vocal
+extensions by statix" to MIDAS decode at start-up ("Unpacking vocals:
+[%3d%%]"; option <code>-p n</code> sets how many seconds are allowed,
+the rest being unpacked during the demo). The routine called several
+times per frame in every scene loop (0x11259c) is probably that
+incremental unpacker: its first test is a flag (0x152930) that makes it
+return at once with <code>-n</code>, the no-sound option the port's
+capture used.</li>
+<li><strong>Load time.</strong> Before the first frame the demo
+decompresses its pictures, loads the module, builds its colour tables
+(section 3.1) and, per its own messages, "generating noise... smoothing
+noise. tracing contours... done. %d points, %d triangles". The port
+starts after all that, from a memory snapshot.</li>
+</ul>
+<h2 id="2-the-scenes">2. The scenes</h2>
+<p>Frame ranges come from a function-entry trace of the recompiled
+program (which routines each frame calls); times are the music position
+of the frames (<code>web/recompile/mt.json</code>). "Calls/frame" are
+averages over the scene.</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>time</th>
+<th>frames</th>
+<th>on screen <em>(from the picture)</em></th>
+<th>main routines (calls/frame)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0:02 - 0:29</td>
+<td>1 - 496</td>
+<td>swirling tunnel of light trails; "statix", "vic", "acme"</td>
+<td>grid expander 0x11cddc / 0x11d0dd, mix table 0x11c9da, overlay
+0x11c445</td>
+</tr>
+<tr>
+<td>1b</td>
+<td>0:29 - 0:43</td>
+<td>497 - 978</td>
+<td>same tunnel, a blurred band with a rolling "0 3 0 303" counter</td>
+<td>0x113c80, 0x11c74e, box blur 0x11c91d</td>
+</tr>
+<tr>
+<td>2</td>
+<td>0:43 - 0:56</td>
+<td>979 - 1303</td>
+<td>colour stripes and circles (its setup 0x12d458 opens
+<code>wipeout.raw</code>), string art, the tunnel in a framed inset</td>
+<td>glow lines 0x12acf0 (644), spans 0x11bdff, inset 0x11c0d6 +
+0x11c117</td>
+</tr>
+<tr>
+<td>3</td>
+<td>0:56 - 1:07</td>
+<td>1304 - 1450</td>
+<td>black and white zebra contours, "IT MINGS"</td>
+<td>textured triangles 0x11ee85 (1794)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>1:07 - 1:14</td>
+<td>1451 - 1591</td>
+<td>sepia photo, a spiked metal blob, "statix code"</td>
+<td>0x11ee85 (1781), blur 0x11c91d, grain 0x11c789</td>
+</tr>
+<tr>
+<td>5</td>
+<td>1:14 - 1:24</td>
+<td>1592 - 1748</td>
+<td>the breakdancer video, lyrics ("on your joints", "screw the")</td>
+<td>video 0x11b648 + 0x11b819, LZW 0x11ba78</td>
+</tr>
+<tr>
+<td>6</td>
+<td>1:24 - 1:34</td>
+<td>1749 - 1879</td>
+<td>grey line web on white, a blue figure</td>
+<td>glow lines 0x12acf0 (6301), triangles into a texture 0x1221cc</td>
+</tr>
+<tr>
+<td>7</td>
+<td>1:34 - 1:45</td>
+<td>1880 - 2011</td>
+<td>pink rings around a star, "noise"</td>
+<td>0x1221cc (1780), shaded grid 0x11cddc, scaled sprites 0x11c5e3</td>
+</tr>
+<tr>
+<td>8</td>
+<td>1:45 - 1:50</td>
+<td>2012 - 2129</td>
+<td>kaleidoscope of colour fans</td>
+<td>glow lines (491), table remap 0x11bf0f</td>
+</tr>
+<tr>
+<td>9</td>
+<td>1:50 - 2:11</td>
+<td>2130 - 2424</td>
+<td>a chrome mask over the fans, then a hexagon-tiled tunnel</td>
+<td>3D engine 0x122be0..0x12902c, triangles 0x11e223 (1142)</td>
+</tr>
+<tr>
+<td>10</td>
+<td>2:11 - 2:31</td>
+<td>2425 - 2821</td>
+<td>gold spheres in the hexagon tunnel</td>
+<td>3D engine (0x1236c4: 966), 0x11ee85, 0x11f88b</td>
+</tr>
+<tr>
+<td>11</td>
+<td>2:31 - 2:38</td>
+<td>2822 - 2932</td>
+<td>spiral of glowing lines, floating squares</td>
+<td>glow lines (3429), 0x11f88b (1798)</td>
+</tr>
+<tr>
+<td>12</td>
+<td>2:38 - 2:45</td>
+<td>2933 - 3077</td>
+<td>photo of vic, a copper bowl, "vic music"</td>
+<td>as scene 4</td>
+</tr>
+<tr>
+<td>13</td>
+<td>2:45 - 2:51</td>
+<td>3078 - 3203</td>
+<td>spiral again, with the bowl</td>
+<td>0x11ee85, glow lines</td>
+</tr>
+<tr>
+<td>14</td>
+<td>2:51 - 3:02</td>
+<td>3204 - 3311</td>
+<td>a plasma ball in the hexagon tunnel</td>
+<td>3D engine, 0x11c302</td>
+</tr>
+<tr>
+<td>15</td>
+<td>3:02 - 3:13</td>
+<td>3312 - 3548</td>
+<td>a flare in the tunnel</td>
+<td>0x11c1bf, 0x11c302</td>
+</tr>
+<tr>
+<td>16</td>
+<td>3:13 - 3:21</td>
+<td>3549 - 3720</td>
+<td>a face close-up with a framed inset</td>
+<td>LZW + 0x11b648, inset 0x11c0d6 + 0x11c117</td>
+</tr>
+<tr>
+<td>17</td>
+<td>3:21 - 3:28</td>
+<td>3722 - 3845</td>
+<td>the face mapped on a spinning quad in the tunnel</td>
+<td>0x11e223 (1280), 3D engine</td>
+</tr>
+<tr>
+<td>18</td>
+<td>3:28 - 3:34</td>
+<td>3846 - 3977</td>
+<td>the tunnel fading through grey</td>
+<td>0x11e223 (1761)</td>
+</tr>
+<tr>
+<td>19</td>
+<td>3:34 - 3:42</td>
+<td>3978 - 4283</td>
+<td>office video, "BY YOU"</td>
+<td>video 0x11b819, LZW</td>
+</tr>
+<tr>
+<td>20</td>
+<td>3:42 - 4:05</td>
+<td>4284 - 5207</td>
+<td>a wall of icons with a blurred band, then a photo of a Roland
+TB-303, vignetted</td>
+<td>0x11c01e, 0x12a6d8, blur 0x11c91d</td>
+</tr>
+</tbody>
+</table>
+<p>The title is the Roland TB-303 bass synthesizer, which closes the
+demo (scene 20). From frame ~5046 (4:04) the song position the demo
+reads runs past the end of the module (README).</p>
+<h2 id="3-techniques">3. Techniques</h2>
+<h3 id="31-colour-arithmetic-by-table">3.1 Colour arithmetic by
+table</h3>
+<p>In 8-bit colour, "half of this pixel plus half of that one" has no
+formula, so 303 precomputes two 64 KB tables at start-up (or loads them,
+LZW-packed): a shading table (row = level 0-63, column = colour; rows
+0-31 fade toward black, 32-63 toward white, built by 0x110570) and a
+mixing table (row a, column b = the palette colour closest to a weighted
+mix of colours a and b, built by 0x110714). Both entries are found by a
+brute-force nearest-colour search over the palette (0x110474). Every
+overlay, fade, glow and transparency effect then becomes one load per
+pixel with the two bytes as the address: asm write-up section 3.</p>
+<h3 id="32-the-opening-tunnel-scene-1">3.2 The opening tunnel (scene
+1)</h3>
+<p>Per frame (loop at 0x1151e9):</p>
+<ol type="1">
+<li>the frame counter gives two angles; 0x11cd4b builds a 3x3 rotation
+matrix from a 1024-entry sine table (0x15d6a4, 16.16 fixed point);</li>
+<li>0x1135dc computes 41x26 texture coordinates, one per 8x8 block
+corner, with the FPU (one square root per point);</li>
+<li>0x11d0dd maps a 256x256 texture through that grid into a scratch
+buffer (asm write-up section 2);</li>
+<li>0x11c9da mixes the scratch buffer into the screen buffer through the
+mixing table, <em>in place</em>, so the previous frames fade out slowly:
+that is where the light trails come from;</li>
+<li>during the first half, the "statix / vic / acme" letters are added
+from a second buffer through rows of the shading table (0x11c445);</li>
+<li>the frame is copied to the screen.</li>
+</ol>
+<p>The scene's tick callback (0x11448c, installed in 0x15d698) moves the
+animation parameters 70 times a second with x87 code inside the timer
+interrupt; it reads the song position to switch between movement phases
+(<code>cmp [0x19b844],0x260</code>, <code>0x140</code>,
+<code>0x160</code>, ...). In the second half (frames 497-978) a band of
+the picture is blurred with the running-sum box blur (asm section 4) and
+a "0 3 0 303" counter rolls through it.</p>
+<p><img src="figures/grid.png" alt="grid expander" /></p>
+<h3 id="33-picture-in-picture-scenes-2-and-16">3.3 Picture in picture
+(scenes 2 and 16)</h3>
+<p>0x11c0d6 shrinks a 320x200 picture by 3 in both directions by taking
+every third pixel of every third line (4 pixels per dword store, 27
+dwords per row = 108 pixels, 67 rows), and 0x11c117 copies the result to
+a position computed in floating point (0x129e16), drawing a frame of
+colour 255 around it with <code>rep stosd</code>. In scene 2 the inset
+shows the tunnel of scene 1, still running: its grid expander is called
+every frame <em>(the content, from the picture)</em>.</p>
+<h3 id="34-glow-lines-scenes-2-6-8-11-13">3.4 Glow lines (scenes 2, 6,
+8, 11, 13)</h3>
+<p>Lines are drawn into a buffer of counts with a 1 / 1 2 1 / 1 brush
+stamped by three dword adds per step (asm section 5), after a clipper
+(0x12acf0) that keeps them 3 pixels inside the screen. Thousands per
+frame build soft string art; the palette maps counts to light. The lines
+themselves come from C code that moves points in 3D (scene 11's spiral)
+or rotates a wire net (scene 6) <em>(from the picture)</em>.</p>
+<h3 id="35-video-scenes-5-16-19">3.5 Video (scenes 5, 16, 19)</h3>
+<p>Captured video, compressed with the demo's own codec: 4x4 blocks,
+zigzag scan, frequency-dependent quantisation, a 4-point integer DCT
+done with lookup tables, half-resolution luminance and
+quarter-resolution colour, then LZW over the coefficients. Playback
+dithers the luminance to 16 levels with a 4x4 Bayer matrix and the
+colour to 4x4 groups with a 2x2 pattern, into a palette of 16 groups of
+16 shades. LZW decoding is streamed: each frame asks the decoder for
+exactly the bytes of the next frame. All of it is in asm write-up
+sections 1 and 9. <code>HARL.LZW</code>, <code>VS.LZW</code> and
+<code>ALEX.LZW</code> are opened by the code around the video scenes
+(0x112a99, 0x131a31, 0x131d08); which file holds which sequence was not
+traced.</p>
+<p><img src="figures/video.png" alt="video" /></p>
+<h3 id="36-photos-with-grain-and-blur-scenes-4-and-12">3.6 Photos with
+grain and blur (scenes 4 and 12)</h3>
+<p>A digitised photograph (vic's portrait in scene 12) is the
+background; a 3D object turns in front of it; 0x11c789 adds animated
+film grain with a single-branch saturating add, four random windows of a
+noise table per frame (asm section 6); 0x11c91d blurs. The pixel values
+of these scenes stay in 0..127, which is what makes the grain's
+one-branch test possible.</p>
+<p><img src="figures/grain.png" alt="grain" /></p>
+<h3 id="37-3d-scenes-3-4-9-18">3.7 3D (scenes 3, 4, 9-18)</h3>
+<p>The 3D engine is C (about 0x122be0-0x12902c; its busiest routine,
+0x1236c4, is called up to 1417 times per frame; the C side was not
+analysed further), with asm triangle fillers:</p>
+<ul>
+<li>0x11ee85: affine texture mapping from a 256x256 texture, with a
+per-triangle table of address increments so the span loop is one load
+and one add per pixel (asm section 7);</li>
+<li>0x11e223, 0x11f88b: other fillers of the same family, with the same
+"sum of outcodes" rejection test (asm section 10); 0x11f88b also clears
+spans to colour 0 with <code>rep stosw</code> (asm section 8);</li>
+<li>0x1221cc: the same filler for a 128-line target: scenes 6 and 7 draw
+triangles into a texture, which is then mapped onto the screen by the
+grid expander <em>(the use, from the call pattern and the
+picture)</em>.</li>
+</ul>
+<p>The hexagon tunnel that runs through the second half (scenes 9-18) is
+drawn with the shaded grid expander (0x11cddc, a light value per grid
+point) under the 3D objects <em>(from the picture and the call pattern:
+0x11cddc is called once per frame in those scenes)</em>.</p>
+<h3 id="38-the-end-scene-20">3.8 The end (scene 20)</h3>
+<p>A wall of icons (guns, globes, telephones, question marks) with a
+horizontal band that is blurred and moves, then the TB-303 photograph
+with a dark vignette. 0x11c01e copies a picture with every byte divided
+by 8 (<code>shr eax,3; and eax,0x1f1f1f1f</code>, four pixels at a
+time), which darkens it into the low entries of the palette.</p>
+<h2 id="4-assets">4. Assets</h2>
+<table>
+<thead>
+<tr>
+<th>file</th>
+<th>size</th>
+<th>what it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>303.EXE</code></td>
+<td>414 153</td>
+<td>Watcom C 32-bit program in a LE executable with a DOS/4GW-style
+stub</td>
+</tr>
+<tr>
+<td><code>GARLIC.PAK</code></td>
+<td>716 444</td>
+<td>the music: a bare PolyTracker module (PTM, empty title), 37 orders,
+90 samples, 37 patterns, 30 channels; samples 48-90 point outside
+it</td>
+</tr>
+<tr>
+<td><code>KETCHUP.PAK</code></td>
+<td>607 681</td>
+<td>samples 48-90 of the module (beeps, beats, vic's voice): MPEG-1
+Layer II, mono, 32 kHz, 2,430,720 samples</td>
+</tr>
+<tr>
+<td><code>MUSTARD.PAK</code></td>
+<td>1 040 260</td>
+<td>"packed library file" (starts with <code>ALEX</code>): the pictures
+and textures the code opens by name (<code>opening1.raw</code>,
+<code>303b.raw</code>, <code>wipeout.raw</code>, <code>phong.raw</code>,
+<code>sphere.raw</code>, <code>fontblur.raw</code>,
+<code>credits.raw</code>, <code>final.raw</code>, ...)</td>
+</tr>
+<tr>
+<td><code>HARL.LZW</code>, <code>VS.LZW</code>,
+<code>ALEX.LZW</code></td>
+<td>482 K, 314 K, 97 K</td>
+<td>video sequences (LZW-compressed coefficient streams)</td>
+</tr>
+<tr>
+<td><code>PARANOID.LZW</code></td>
+<td>141 K</td>
+<td>opened with <code>smalfont.raw</code>; contents not examined</td>
+</tr>
+<tr>
+<td><code>303.NFO</code>, <code>FILE_ID.DIZ</code></td>
+<td></td>
+<td>credits, the story of the party</td>
+</tr>
+</tbody>
+</table>
+<p>The files are dated April 1996 while the NFO says 6 April 97: one of
+the two clocks was wrong.</p>
+<h2 id="5-how-this-was-found">5. How this was found</h2>
+<p>The scene table and call counts come from a traced build of the
+recompile (<code>re/rc</code> output with a hook on every function
+entry), run over all 5207 frames; the asm was read in
+<code>re/rc/code.dis</code>; table contents come from the snapshot or
+from a memory dump of the recompile at a chosen frame. The figures are
+rendered from the recompile's frames by
+<code>figures/make_figures.py</code> (frames dumped with
+<code>node figures/dumpframes.mjs DIR</code>). How the port itself was
+made: <code>re/NOTES.md</code> and the README.</p>
+</body>
+</html>

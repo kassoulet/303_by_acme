@@ -1,23 +1,76 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>303 - web player</title>
+<title>303 - Acme, JS port</title>
+<meta name="description" content="303 (Acme, 1997), a DOS demo statically recompiled from x86 to JavaScript and played in the browser, bit-exact against the emulated original on all 5207 frames.">
+<link rel="stylesheet" href="site.css">
 <style>
-:root{--bg:#0b0b10;--fg:#d8d8e0;--ac:#ff5d8f}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
-h1{font-size:18px;margin:14px 0 2px;letter-spacing:2px}small{opacity:.7}
-#stage{position:relative;width:min(96vw,calc((100vh - 170px)*4/3));aspect-ratio:4/3;background:#000;border:1px solid #333;margin-top:8px}
+body{display:flex;flex-direction:column;align-items:center;min-height:100vh;font-size:14px;line-height:1.4}
+header.top{text-align:center;margin:10px 16px 0}
+h1{font-size:18px;margin:0 0 2px;letter-spacing:2px}header.top small{opacity:.7}
+#stage{position:relative;width:min(calc(100vw - 32px),calc((100vh - 230px)*4/3));aspect-ratio:4/3;background:#000;border:1px solid #333;margin-top:8px}
 #stage:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border:0;display:flex;align-items:center;justify-content:center}
 canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 #stage:fullscreen canvas{width:min(100vw,100vh*4/3);height:min(100vh,100vw*3/4)}
-#go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;font-size:20px;cursor:pointer;text-align:center}
-#bar{display:flex;gap:8px;align-items:center;width:min(96vw,900px);margin:10px 0}
-button{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4px;padding:6px 12px;cursor:pointer}button:hover{border-color:var(--ac)}
-input[type=range]{flex:1;accent-color:var(--ac)}#tm{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
-p.k{max-width:900px;opacity:.75;text-align:center;margin:0 12px}:root:fullscreen #bar{display:none}
+#go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;font-size:20px;cursor:pointer;text-align:center;padding:12px}
+#bar{display:flex;gap:8px;align-items:center;width:min(calc(100vw - 32px),900px);margin:10px 0;flex-wrap:wrap}
+button{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4px;padding:6px 12px;cursor:pointer;font:inherit}button:hover,button:focus-visible{border-color:var(--ac);outline:none}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--ac)}#tm{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
+p.k{max-width:900px;opacity:.75;text-align:center;margin:0 16px 8px}:root:fullscreen #bar{display:none}
+.sec{font-size:15px;line-height:1.55}
+.gal img{aspect-ratio:4/3}
 </style></head><body>
-<h1>303</h1><small>Acme - web player: frames 1-5207 (whole demo) run live by the static recompile of 303.EXE, video only as fallback (320x200 shown 4:3)</small>
+<nav class="site"><span class="brand">303</span><a class="on" href="index.html">Player</a><a href="about.html">The demo</a><a href="porting.html">How it was ported</a><a href="writeups/WRITEUP-effects.html">Effects write-up</a><a href="writeups/WRITEUP-asm.html">Asm write-up</a><a href="https://github.com/kassoulet/303_by_acme">Source</a></nav>
+<header class="top"><h1>303</h1><small>Acme - 1997 - DOS demo - every frame is computed live in your browser by a static recompile of the original 303.EXE (320x200, shown 4:3), music by libopenmpt</small></header>
 <div id="stage"><canvas id="c" width="320" height="200"></canvas><div id="go">Loading...</div></div>
-<div id="bar"><button id="pp" title="Space">Play</button><button id="b10">-10s</button><input id="seek" type="range" min="0" max="2449" step="1" value="0"><button id="f10">+10s</button><span id="tm">0:00 / 4:05</span><button id="fs">Fullscreen</button><button id="rcb" title="toggle recompiled frames">Recompile on/off</button></div>
+<div id="bar"><button id="pp" title="Space">Play</button><button id="b10">-10s</button><input id="seek" type="range" min="0" max="2449" step="1" value="0" aria-label="Seek"><button id="f10">+10s</button><span id="tm">0:00 / 4:04</span><button id="fs">Fullscreen</button><button id="rcb" title="show only the recorded video">Recompile on/off</button></div>
 <p class="k" id="rc"></p>
-<p class="k">Keys: Space = play/pause - Left/Right = -/+5 s (Shift = 10 s) - Home/End - F = fullscreen - M = mute. URL ?off=SECONDS shifts the picture against the music.</p>
+<p class="k">Keys: <kbd>Space</kbd> = play/pause - <kbd>Left</kbd>/<kbd>Right</kbd> = -/+5 s (<kbd>Shift</kbd> = 10 s) - <kbd>Home</kbd>/<kbd>End</kbd> - <kbd>F</kbd> = fullscreen - <kbd>M</kbd> = mute. <code>?off=SECONDS</code> shifts the picture against the music, <code>?t=SECONDS</code> opens at a time.</p>
+
+<section class="sec" id="what"><h2>What you are watching</h2>
+<p><b>303</b> is a four-minute demo for DOS by <b>Acme</b> (code statix, music and voice vic, graphics AAP, breakdancing Harlequin), finished "10 minutes before the demo compo, 4 hours after the deadline" of the x97 party in April 1997 (<a href="about.html">more about the original</a>). Nothing here re-implements its effects: the x86 machine code of <code>303.EXE</code> was translated instruction by instruction into JavaScript, and that program runs in a Web Worker, starting from a memory snapshot taken after the demo's loading phase. Its pixels were compared byte for byte with frames captured from the original running in an emulator (<a href="porting.html">how it was done</a>).</p>
+<table><tr><th>frames</th><th>result against the emulated original</th></tr>
+<tr><td>1 .. 5207</td><td><b>exact</b>: 0 differing pixels, every frame to the end of the demo</td></tr>
+<tr><td>0</td><td>the snapshot frame, shown from the recorded video</td></tr></table>
+<p>The worker computes from the start of the demo; until the frame for the current time exists, the player shows the same moment from a <b>lossy video</b> of the emulator capture (the line under the player says which one is on screen, and the <i>Recompile on/off</i> button forces the video). Computed frames are kept compressed in memory, so seeking back is instant and exact. The picture is 320x200 with the non-square pixels of VGA mode 13h, shown at <b>4:3</b>. The music is the demo's own PolyTracker module plus its MPEG-compressed vocal samples, played by libopenmpt, not by the original MIDAS player; the picture follows the music position the demo itself read at each frame.</p>
+</section>
+
+<section class="sec" id="gallery"><h2>Scenes</h2>
+<p>Frames rendered by the port. Click one to jump there.</p>
+<div class="gal">
+<a href="?t=31.76" data-t="31.76"><img loading="lazy" src="assets/g0600.webp" alt="the opening tunnel: light trails by feedback through a mixing table" width="480" height="360"><span><b>0:31</b> the opening tunnel: light trails by feedback through a mixing table</span></a>
+<a href="?t=38.17" data-t="38.17"><img loading="lazy" src="assets/g0830.webp" alt="the &quot;0 3 0 303&quot; counter in a blurred band" width="480" height="360"><span><b>0:38</b> the &quot;0 3 0 303&quot; counter in a blurred band</span></a>
+<a href="?t=47.38" data-t="47.38"><img loading="lazy" src="assets/g1100.webp" alt="stripes, string art and the tunnel in an inset" width="480" height="360"><span><b>0:47</b> stripes, string art and the tunnel in an inset</span></a>
+<a href="?t=64.47" data-t="64.47"><img loading="lazy" src="assets/g1420.webp" alt="&quot;it mings&quot;: zebra contours" width="480" height="360"><span><b>1:04</b> &quot;it mings&quot;: zebra contours</span></a>
+<a href="?t=67.96" data-t="67.96"><img loading="lazy" src="assets/g1480.webp" alt="a photo, film grain and a spiked blob" width="480" height="360"><span><b>1:07</b> a photo, film grain and a spiked blob</span></a>
+<a href="?t=77.34" data-t="77.34"><img loading="lazy" src="assets/g1650.webp" alt="video: Harlequin the breakdancer, decoded by the demo's own codec" width="480" height="360"><span><b>1:17</b> video: Harlequin the breakdancer, decoded by the demo's own codec</span></a>
+<a href="?t=90.96" data-t="90.96"><img loading="lazy" src="assets/g1850.webp" alt="glow lines: thousands per frame" width="480" height="360"><span><b>1:30</b> glow lines: thousands per frame</span></a>
+<a href="?t=95.49" data-t="95.49"><img loading="lazy" src="assets/g1900.webp" alt="rings around a star" width="480" height="360"><span><b>1:35</b> rings around a star</span></a>
+<a href="?t=109.25" data-t="109.25"><img loading="lazy" src="assets/g2100.webp" alt="kaleidoscope" width="480" height="360"><span><b>1:49</b> kaleidoscope</span></a>
+<a href="?t=114.73" data-t="114.73"><img loading="lazy" src="assets/g2200.webp" alt="a chrome mask" width="480" height="360"><span><b>1:54</b> a chrome mask</span></a>
+<a href="?t=142.15" data-t="142.15"><img loading="lazy" src="assets/g2700.webp" alt="gold spheres in the hexagon tunnel" width="480" height="360"><span><b>2:22</b> gold spheres in the hexagon tunnel</span></a>
+<a href="?t=152.69" data-t="152.69"><img loading="lazy" src="assets/g2850.webp" alt="a spiral of glowing lines" width="480" height="360"><span><b>2:32</b> a spiral of glowing lines</span></a>
+<a href="?t=160.72" data-t="160.72"><img loading="lazy" src="assets/g3000.webp" alt="&quot;vic music&quot;" width="480" height="360"><span><b>2:40</b> &quot;vic music&quot;</span></a>
+<a href="?t=180.59" data-t="180.59"><img loading="lazy" src="assets/g3300.webp" alt="a plasma ball" width="480" height="360"><span><b>3:00</b> a plasma ball</span></a>
+<a href="?t=190.11" data-t="190.11"><img loading="lazy" src="assets/g3500.webp" alt="a flare in the tunnel" width="480" height="360"><span><b>3:10</b> a flare in the tunnel</span></a>
+<a href="?t=196.87" data-t="196.87"><img loading="lazy" src="assets/g3650.webp" alt="a face, framed inset" width="480" height="360"><span><b>3:16</b> a face, framed inset</span></a>
+<a href="?t=206.76" data-t="206.76"><img loading="lazy" src="assets/g3820.webp" alt="the face on a spinning quad" width="480" height="360"><span><b>3:26</b> the face on a spinning quad</span></a>
+<a href="?t=220.47" data-t="220.47"><img loading="lazy" src="assets/g4170.webp" alt="video: &quot;by you&quot;" width="480" height="360"><span><b>3:40</b> video: &quot;by you&quot;</span></a>
+<a href="?t=228.99" data-t="228.99"><img loading="lazy" src="assets/g4600.webp" alt="a wall of icons" width="480" height="360"><span><b>3:48</b> a wall of icons</span></a>
+<a href="?t=243.28" data-t="243.28"><img loading="lazy" src="assets/g5000.webp" alt="the TB-303" width="480" height="360"><span><b>4:03</b> the TB-303</span></a>
+</div></section>
+
+<section class="sec" id="more"><h2>Read more</h2>
+<div class="cards">
+<a class="card" href="about.html"><b>The original demo</b><span>303, its credits, its NFO, its files, and how it is built: Watcom C, hand-written asm, MIDAS with "vocal extensions".</span></a>
+<a class="card" href="porting.html"><b>How it was ported</b><span>LE loading, Unicorn emulation, flip-locked golden frames, the x86 to JS static recompiler, the player.</span></a>
+<a class="card" href="writeups/WRITEUP-effects.html"><b>Effects write-up</b><span>The 20 scenes and how they are drawn.</span></a>
+<a class="card" href="writeups/WRITEUP-asm.html"><b>Asm write-up</b><span>A 4x4 DCT video codec with Bayer dithering, two texture coordinates in one register, three-pixel adds, and more.</span></a>
+</div></section>
+<footer class="site">Original demo by Acme (1997). Port and reverse engineering: <a href="https://github.com/kassoulet/303_by_acme">source on GitHub</a>.</footer>
+<script>
+// gallery: jump inside the already loaded player instead of reloading the page (falls back to ?t= links)
+document.querySelectorAll('.gal a[data-t]').forEach(a => a.addEventListener('click', e => {
+  if (typeof window.seekTo !== 'function') return; e.preventDefault(); window.seekTo(+a.dataset.t);
+  document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
+</script>
 <script type="module" src="main.js"></script></body></html>

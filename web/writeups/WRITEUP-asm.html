@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>303 (Acme, 1997) - asm snippets worth reading</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+  :root{--bg:#fff;--fg:#1d1d22;--mut:#666;--ac:#c4155a;--code:#f3f3f6;--bd:#d8d8e0}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b0b10;--fg:#d8d8e0;--mut:#9a9aa8;--ac:#ff6a9a;--code:#17171f;--bd:#33333f}}
+  *{box-sizing:border-box}
+  body{margin:0 auto;max-width:62rem;padding:0 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+  #wunav{display:flex;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--bd);font-size:14px}
+  a{color:var(--ac)}
+  h1,h2,h3,h4{line-height:1.25;margin-top:1.8em}
+  img{max-width:100%;height:auto;image-rendering:auto}
+  pre{background:var(--code);border:1px solid var(--bd);border-radius:4px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.4}
+  code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}
+  pre code{background:none;padding:0;overflow-wrap:normal}
+  table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+  td,th{border:1px solid var(--bd);padding:4px 8px}
+  blockquote{border-left:3px solid var(--bd);margin-left:0;padding-left:14px;color:var(--mut)}
+  #TOC{font-size:14px}#TOC ul{padding-left:1.2em}
+  #TOC>ul{padding-left:0;list-style:none}
+  details#toc-box{margin:12px 0}
+  </style>
+</head>
+<body>
+<nav id="wunav"><a href="../index.html">&larr; the demo</a> <a href="WRITEUP-asm.html">asm</a> <a href="WRITEUP-effects.html">effects</a> <a href="https://github.com/kassoulet/303_by_acme">README on GitHub</a></nav>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#303-acme-1997---asm-snippets-worth-reading"
+id="toc-303-acme-1997---asm-snippets-worth-reading">303 (Acme, 1997) -
+asm snippets worth reading</a>
+<ul>
+<li><a
+href="#1-a-home-made-video-codec-4x4-transform-blocks-ordered-dither-into-a-16x16-palette-0x11b648-0x11b819"
+id="toc-1-a-home-made-video-codec-4x4-transform-blocks-ordered-dither-into-a-16x16-palette-0x11b648-0x11b819">1.
+A home-made video codec: 4x4 transform blocks, ordered dither into a
+16x16 palette (0x11b648, 0x11b819)</a></li>
+<li><a
+href="#2-two-texture-coordinates-in-one-register-0x11d0dd-0x11cddc-0x11d256"
+id="toc-2-two-texture-coordinates-in-one-register-0x11d0dd-0x11cddc-0x11d256">2.
+Two texture coordinates in one register (0x11d0dd, 0x11cddc,
+0x11d256)</a></li>
+<li><a
+href="#3-four-pixels-per-register-through-64-kb-tables-0x11c9da-0x11c3f4-0x11c445-0x11c490"
+id="toc-3-four-pixels-per-register-through-64-kb-tables-0x11c9da-0x11c3f4-0x11c445-0x11c490">3.
+Four pixels per register through 64 KB tables (0x11c9da, 0x11c3f4,
+0x11c445, 0x11c490)</a></li>
+<li><a
+href="#4-a-box-blur-whose-cost-does-not-depend-on-its-width-0x11c91d-0x11c9d4"
+id="toc-4-a-box-blur-whose-cost-does-not-depend-on-its-width-0x11c91d-0x11c9d4">4.
+A box blur whose cost does not depend on its width (0x11c91d,
+0x11c9d4)</a></li>
+<li><a
+href="#5-antialiased-glow-lines-three-pixels-per-add-0x11bf7e-0x11bfb7"
+id="toc-5-antialiased-glow-lines-three-pixels-per-add-0x11bf7e-0x11bfb7">5.
+Antialiased glow lines: three pixels per <code>add</code> (0x11bf7e,
+0x11bfb7)</a></li>
+<li><a href="#6-film-grain-with-one-branch-for-two-saturations-0x11c789"
+id="toc-6-film-grain-with-one-branch-for-two-saturations-0x11c789">6.
+Film grain with one branch for two saturations (0x11c789)</a></li>
+<li><a
+href="#7-affine-texture-spans-one-load-and-one-add-per-pixel-0x11ee85-span-setup-at-0x11f5c1"
+id="toc-7-affine-texture-spans-one-load-and-one-add-per-pixel-0x11ee85-span-setup-at-0x11f5c1">7.
+Affine texture spans: one load and one add per pixel (0x11ee85, span
+setup at 0x11f5c1)</a></li>
+<li><a href="#8-rep-stosw-then-adc-ecxecx-0x11ff20"
+id="toc-8-rep-stosw-then-adc-ecxecx-0x11ff20">8. <code>rep stosw</code>,
+then <code>adc ecx,ecx</code> (0x11ff20)</a></li>
+<li><a
+href="#9-lzw-that-stops-anywhere-and-resumes-and-a-one-bit-loop-counter-0x11ba78-0x11bb5e"
+id="toc-9-lzw-that-stops-anywhere-and-resumes-and-a-one-bit-loop-counter-0x11ba78-0x11bb5e">9.
+LZW that stops anywhere and resumes, and a one-bit loop counter
+(0x11ba78, 0x11bb5e)</a></li>
+<li><a
+href="#10-rejecting-a-triangle-by-adding-outcodes-0x11e223-0x11ee85-0x11f88b-0x1221cc"
+id="toc-10-rejecting-a-triangle-by-adding-outcodes-0x11e223-0x11ee85-0x11f88b-0x1221cc">10.
+Rejecting a triangle by adding outcodes (0x11e223, 0x11ee85, 0x11f88b,
+0x1221cc)</a></li>
+<li><a href="#11-the-timer-callback-c-code-at-interrupt-time-0x11bc01"
+id="toc-11-the-timer-callback-c-code-at-interrupt-time-0x11bc01">11. The
+timer callback: C code at interrupt time (0x11bc01)</a></li>
+<li><a href="#what-made-the-port-hard-seen-from-the-asm"
+id="toc-what-made-the-port-hard-seen-from-the-asm">What made the port
+hard, seen from the asm</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="303-acme-1997---asm-snippets-worth-reading">303 (Acme, 1997) -
+asm snippets worth reading</h1>
+<p>All addresses are linear addresses in the loaded image as the port
+uses it: <code>303.EXE</code>'s LE code object linked at 0x10000 and
+data object at 0x50000, both shifted by +0x100000
+(<code>re/emucore.py</code> <code>RELOC</code>, see the README), so code
+lives at 0x110000-0x147000 and data from 0x150000. Listings are cut from
+<code>re/rc/code.dis</code>
+(<code>objdump -D -M intel --adjust-vma=0x110000</code> of the code
+object after fixups); constants and table contents were read from the
+snapshot <code>web/recompile/snap.bin</code> or from a memory dump of
+the recompile at the frame named. Watcom register convention for the C
+side: arguments in EAX, EDX, EBX, ECX, then the stack.</p>
+<p>The program is Watcom C (the scenes, the 3D engine, the loaders) plus
+a block of <strong>hand-written assembly</strong> at 0x11b648-0x122bd0:
+every function there starts at an odd address and with
+<code>pusha</code>, which Watcom never emits. That block is where the
+pixels are made, and it is what this document is about. The demo draws
+in 8-bit colour into a 320x200 buffer and copies it to the VGA with
+<code>rep movsd</code> (0x11bbec).</p>
+<p>How to read the claims: listings, addresses and table contents are
+checked against the binary. Which scene uses a routine comes from a
+function-entry trace of the recompiled program over all 5207 frames
+(each generated function reports its entry; the frame ranges in the <a
+href="WRITEUP-effects.html">effects write-up</a> come from it). Purposes
+inferred from the picture rather than from code are marked <em>(from the
+picture)</em>.</p>
+<hr />
+<h2
+id="1-a-home-made-video-codec-4x4-transform-blocks-ordered-dither-into-a-16x16-palette-0x11b648-0x11b819">1.
+A home-made video codec: 4x4 transform blocks, ordered dither into a
+16x16 palette (0x11b648, 0x11b819)</h2>
+<p>303 plays digitised video: the breakdancer (HARLEQUIN in the NFO; the
+file is presumably <code>HARL.LZW</code>) at 1:14-1:24, an office scene
+at 3:34-3:42, faces elsewhere. The NFO's list of casualties includes "1
+video capture card" and "1 mpeg compressor". The decoder is two asm
+routines, fed by the streaming LZW decoder of section 9.</p>
+<p><strong>Planes.</strong> 0x11b819 builds one 320x192 frame from three
+planes: a <strong>160x96 luminance plane</strong> (<code>esi</code>, 160
+bytes per row) and two <strong>80x48 colour planes</strong>
+(<code>ebp</code> and <code>ebp+0xf00</code>; 0xf00 = 80 x 48). So
+luminance is at half resolution and colour at quarter resolution in each
+direction, the same layout as the 4:2:0 YUV of MPEG and JPEG.</p>
+<p><strong>Block transform.</strong> 0x11b648 decodes a plane from
+16-byte records, one per 4x4 block:</p>
+<pre><code>11b674: mov  al,[esi]             ; first byte: DC, coded as a difference
+11b676: add  al,[0x1978b8]        ;   + previous block&#39;s DC
+11b67c: mov  [0x1978b8],al
+11b681: mov  bl,al
+11b683: mov  al,[ebx]             ; ebx = [0x1978c4]: 256-byte dequantisation tables, one per 0x100
+11b685: mov  [ebp+0x0],al         ; coefficient (0,0)
+11b688: mov  bl,[esi+0x1]
+11b68b: mov  al,[ebx+0x100]       ; table 1
+11b691: mov  [ebp+0x1],al         ; coefficient (0,1)
+11b694: mov  bl,[esi+0x2]
+11b697: mov  al,[ebx+0x100]       ; table 1
+11b69d: mov  [ebp+0x4],al         ; coefficient (1,0)
+       ... bytes 3..15 -&gt; offsets 8,5,2, 3,6,9,12, 13,10,7, 11,14, 15 with tables 2,2,2, 3,3,3,3, 4,4,4, 5,5, 6</code></pre>
+<p>The output offsets 0, 1, 4, 8, 5, 2, 3, 6, 9, 12, 13, 10, 7, 11, 14,
+15 are the <strong>zigzag scan</strong> of a 4x4 block, and the table
+used for each byte depends only on its anti-diagonal (row + column =
+0..6): a frequency-dependent dequantisation, as in JPEG. The DC is
+predicted from the previous block. Then a separable 2D transform, rows
+first:</p>
+<pre><code>11b749: xor  bh,bh                ; bh = output index n
+11b74b: xor  eax,eax
+11b74d: mov  bl,[ebp+0x0]         ; coefficient k=0 of this row
+11b750: mov  al,[ebx]             ; T[0][n][c]          ebx = [0x1978c8] + n*256 + c
+11b752: mov  ah,[ebx+0x1000]
+11b758: mov  bl,[ebp+0x1]
+11b75b: add  al,[ebx+0x400]       ; + T[1][n][c]
+11b761: adc  ah,[ebx+0x1400]
+11b767: mov  bl,[ebp+0x2]
+11b76a: add  al,[ebx+0x800]       ; + T[2][n][c]
+11b770: adc  ah,[ebx+0x1800]
+11b776: mov  bl,[ebp+0x3]
+11b779: add  al,[ebx+0xc00]       ; + T[3][n][c]
+11b77f: adc  ah,[ebx+0x1c00]
+11b785: mov  [edi],al
+11b787: inc  edi
+11b788: inc  bh                   ; next output: the table row moves with bh
+11b78a: cmp  bh,0x4
+11b78d: jne  0x11b74d</code></pre>
+<p>then the same on columns (0x11b7a7), whose sum goes through a final
+256-byte table at 0x1978d0 before being stored in the plane. There is
+<strong>no multiplication</strong>: each "coefficient x basis value" is
+one byte load from a table indexed by the coefficient byte, with the
+output index <code>n</code> selecting the table row through
+<code>bh</code>, the second byte of the address register, so moving to
+the next output is <code>inc bh</code>. A 4-point inverse transform is
+four loads and three adds; the whole 4x4 block is 32 of those sums. The
+<code>ah</code> sums with <code>adc</code> against a second set of
+tables at +0x1000 are computed and never stored: apparently left over
+from a 16-bit version of the loop.</p>
+<p>The tables say what the transform is. Dumped from the recompile's
+memory at frame 1650 (<code>[0x1978c8]</code> = 0x49f0000), the values
+for a coefficient byte of 16 are, for k = 0..3 and outputs n = 0..3:</p>
+<table>
+<thead>
+<tr>
+<th>k</th>
+<th>T[k][n][16], n = 0..3</th>
+<th>10.8 x cos((2n+1)kπ/8) (k = 0: x 0.707)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>8, 8, 8, 8</td>
+<td>7.6, 7.6, 7.6, 7.6</td>
+</tr>
+<tr>
+<td>1</td>
+<td>10, 4, -4, -10</td>
+<td>10.0, 4.1, -4.1, -10.0</td>
+</tr>
+<tr>
+<td>2</td>
+<td>8, -8, -8, 8</td>
+<td>7.6, -7.6, -7.6, 7.6</td>
+</tr>
+<tr>
+<td>3</td>
+<td>4, -10, 10, -4</td>
+<td>4.1, -10.0, 10.0, -4.1</td>
+</tr>
+</tbody>
+</table>
+<p>So it is a <strong>4-point inverse DCT</strong>, rounded to integers
+and precomputed for every signed coefficient byte. The dequantisation
+tables (<code>[0x1978c4]</code> = 0x49f2000) are linear with steps of
+about 3.4, 6.4, 9.4 ... 21.4 for anti-diagonals 0 to 6 (table 0: 1 -&gt;
+3, 2 -&gt; 6, 3 -&gt; 10; table 6: 1 -&gt; 21, -6 -&gt; -128). The final
+table at 0x1978d0 maps the signed 8-bit sum s to
+<code>clip(128 + 4s, 0, 255)</code>: level shift and scale. All the
+arithmetic is signed bytes wrapping in <code>al</code>, with the range
+kept small by the quantiser. Each video frame is decoded by 0x112af4 as:
+LZW-decode the 160x96 luminance records (40x24 blocks), 0x11b648 into a
+plane; the same for the two 80x48 colour planes (the DC predictor is
+reset to 0 before each plane); then 0x11b819 to the screen buffer, two
+lines down (<code>+0x280</code>). A second path (0x112c74) decodes only
+the luminance and reuses the colour planes.</p>
+<p><strong>Upscale with ordered dither.</strong> 0x11b819 turns each
+luminance byte into a 2x2 group of pixels and each colour sample into a
+4x4 block:</p>
+<pre><code>11b826: mov  al,[ebp+0x0]         ; colour plane A
+11b829: shr  al,0x2
+11b82c: mov  ebx,[eax*4+0x1979d0] ; 4 palette bases for row 0 of the block
+11b833: shr  ebx,0x2
+11b836: mov  al,[ebp+0xf00]       ; colour plane B
+11b83c: shr  al,0x2
+11b83f: or   ebx,[eax*4+0x1979d0]
+11b846: mov  al,[esi+0x1]         ; luminance, right pixel pair
+11b849: mov  ah,al
+11b84b: add  al,0x2               ; + dither threshold 2
+11b84d: jb   0x11ba07             ;   overflow -&gt; al = 0x0f (out of line)
+11b853: shr  al,0x4               ; 16 levels
+11b856: add  al,bl                ; + palette base
+11b858: add  ah,0xa               ; same luminance, threshold 10
+11b85b: jb   0x11ba0e
+11b861: shr  ah,0x4
+11b864: add  ah,bh
+11b866: rol  eax,0x10
+11b869: rol  ebx,0x10
+11b86c: mov  al,[esi]             ; left pair: thresholds 0 and 8
+       ...
+11b88b: mov  [edi],eax            ; 4 pixels of row 0</code></pre>
+<p>The four output rows use thresholds
+<code>0 8 2 10 / 12 4 14 6 / 3 11 1 9 / 15 7 13 5</code>: the
+<strong>4x4 Bayer matrix</strong>. Adding the threshold before
+<code>shr 4</code> turns an 8-bit luminance into 16 levels with ordered
+dithering, at the cost of one <code>add</code> and one <code>shr</code>
+per pixel. The palette during these scenes is 16 colour groups of 16
+shades (checked on the palette of frame 1650: entry 16g+s is shade s of
+group g), so "group base + 4-bit level" is a palette index. The base
+comes from 4 tables of 64 dwords (0x1979d0, 0x197ad0, 0x197bd0,
+0x197cd0, one per output row), indexed by the two 6-bit colour samples.
+Their bytes are 0x00, 0x40, 0x80 or 0xc0, and between two levels a dword
+alternates them (<code>40004000</code> on rows 0 and 2,
+<code>00400040</code> on rows 1 and 3): the colour is <strong>also
+ordered-dithered</strong>, 2x2, between 4 levels per axis.
+<code>shr ebx,2</code> turns plane A's levels into 0x00-0x30 and the
+<code>or</code> adds plane B's 0x00-0xc0, so the palette group is A +
+4B: 4 x 4 colour groups, 16 shades each. The rare overflow of
+<code>add al,2</code> is handled out of line (0x11ba07:
+<code>mov al,0x0f; jmp back</code>), so the common path has no taken
+branch.</p>
+<p><img src="figures/video.png" alt="video frame and zoom" /></p>
+<p><em>Frame 1650 and an 8x zoom: the Bayer pattern of the luminance and
+the 4x4 colour blocks are visible.</em></p>
+<h2
+id="2-two-texture-coordinates-in-one-register-0x11d0dd-0x11cddc-0x11d256">2.
+Two texture coordinates in one register (0x11d0dd, 0x11cddc,
+0x11d256)</h2>
+<p>The opening (0:02-0:43) and several later scenes draw a full-screen
+texture through a <strong>41x26 grid of (u, v) coordinates</strong>,
+interpolated bilinearly over 8x8-pixel blocks ("grid expander", as in
+many demos of the time). The grid (12 bytes per point, rows of 41 x 12 =
+0x1ec bytes, at 0x198648) is computed in C with the FPU (0x1135dc: per
+point, a direction stepped across the screen by the columns of a
+rotation matrix is normalised with one <code>sqrt</code>, and two scaled
+components become u and v; the exact projection was not worked out). The
+block filler is the clever part. Per block it computes the left-edge
+step and its change per line (<code>sar 3</code> = /8,
+<code>sar 6</code> = /64), then fills 8 lines of 8 pixels with this
+inner loop:</p>
+<pre><code>11d1b3: push edx
+11d1b4: push ebx
+11d1b5: mov  bh,dh                ; u integer -&gt; row of the 256x256 texture (bh)
+11d1b7: add  edx,ebp              ; step both coordinates at once
+11d1b9: mov  al,[ebx]             ; texel
+11d1bb: mov  bh,dh
+11d1bd: adc  bl,cl                ; v integer += step + carry out of the v fraction
+11d1bf: add  edx,ebp
+11d1c1: mov  ah,[ebx]
+       ... 8 pixels, two dword stores</code></pre>
+<p><code>edx</code> holds <strong>u as 8.8 fixed point in its low 16
+bits and the fraction of v in its top 8 bits</strong>; <code>ebp</code>
+holds both steps in the same layout, and <code>cl</code> the integer
+part of the v step. One <code>add edx,ebp</code> advances u (whose
+integer part is then read straight from <code>dh</code>) and the
+fraction of v, whose carry falls out of the top of the register into the
+<code>adc bl,cl</code> that advances the integer part of v. And
+<code>bl</code>, <code>bh</code> are the low bytes of the texel address,
+so the texture coordinates wrap at 256 for free (bits 16-23 of
+<code>edx</code> are a spacer that absorbs u's carries before they could
+reach v) and the address needs no computation: the texture is 64
+KB-aligned and <code>ebx</code> <em>is</em> the coordinate pair. Two
+coordinates, three instructions per pixel, plus the load.</p>
+<p>The same frame is computed with variants: 0x11cddc carries a third
+interpolated value (light) in <code>ch</code> and looks the texel up
+through the 64 KB shading table of section 3
+(<code>mov cl,[ebx]; mov al,[ecx]</code>, <code>ecx</code> = table base
++ light*256 + texel), and 0x11d256 adds the texel to the pixel already
+there with saturation (<code>add al,[ebx]; jae; mov al,0xff</code>).</p>
+<p><img src="figures/grid.png" alt="grid expander" /></p>
+<p><em>Frame 600 of the opening and a 5x crop with the 8x8 blocks of the
+grid drawn over it. Inside a block the mapping is bilinear; in this
+scene the blending of successive frames (section 3) hides most block
+edges.</em></p>
+<h2
+id="3-four-pixels-per-register-through-64-kb-tables-0x11c9da-0x11c3f4-0x11c445-0x11c490">3.
+Four pixels per register through 64 KB tables (0x11c9da, 0x11c3f4,
+0x11c445, 0x11c490)</h2>
+<p>With a palette, "mix pixel a with pixel b" or "darken pixel a by
+level l" cannot be computed, only looked up. 303 builds two 256x256
+tables:</p>
+<ul>
+<li><code>[0x15b67c]</code> (built by 0x110570): row l, column c = the
+palette entry closest to colour c scaled by l/32 (rows 0-31, fade to
+black) or moved toward white (rows 32-63). The nearest-colour search
+(0x110474) is a brute-force loop over the 256 entries with a table of
+squares.</li>
+<li><code>[0x15b678]</code> (built by 0x110714): row a, column b = the
+palette entry closest to a weighted mix of colours a and b (a
+translucency table).</li>
+</ul>
+<p>Both are 64 KB-aligned, so the index is formed by writing the two
+bytes into <code>bl</code> and <code>bh</code>. The routines handle four
+pixels per dword:</p>
+<pre><code>11c9ea: mov  bl,[esi+0x2]         ; 0x11c9da: blend buffer esi with buffer edi, in place
+11c9ed: mov  bh,[edi+0x2]
+11c9f0: mov  al,[ebx]             ; table[edi pixel][esi pixel]
+11c9f2: mov  bl,[esi+0x3]
+11c9f5: mov  bh,[edi+0x3]
+11c9f8: mov  ah,[ebx]
+11c9fa: shl  eax,0x10
+11c9fd: mov  bl,[esi]
+       ... pixels 0 and 1 into ax
+11ca0b: mov  [esi],eax</code></pre>
+<p>The opening's motion trails are this: each frame, the newly
+texture-mapped picture is blended into the previous one through the mix
+table (0x1152a1), and the result is both displayed and kept for the next
+frame.</p>
+<p>The overlays use a nicer variant, where the level comes from a second
+picture (a text, a mask) and must be scaled to a table row first.
+0x11c3f4 does that for four pixels with one rotate:</p>
+<pre><code>11c404: mov  edx,[esi]            ; 4 overlay pixels
+11c406: and  edx,0xf8f8f8f8       ; keep the top 5 bits of each byte
+11c40c: rol  edx,0xd              ; = ror 3 for the bytes 2,3 now in dl,dh
+11c40f: add  edx,0x20202020       ; + 32 on all four lanes: rows 32..63 (toward white)
+11c415: mov  eax,[edi]
+11c417: rol  eax,0x10             ; destination bytes 2,3 in al,ah
+11c41a: mov  bh,dl
+11c41c: mov  bl,al
+11c41e: mov  al,[ebx]
+11c420: mov  bh,dh
+11c422: mov  bl,ah
+11c424: mov  ah,[ebx]
+11c426: rol  eax,0x10
+11c429: rol  edx,0x10             ; now 13+16 = 29 = ror 3: bytes 0,1 in dl,dh
+       ...</code></pre>
+<p>Masking the low 3 bits of every byte first means the bits that a
+32-bit rotate moves across byte borders are zeros, so one rotate shifts
+four bytes right by 3 at once. Rotating by 13 rather than right by 3
+leaves bytes 2 and 3 in <code>dl</code>/<code>dh</code>, matching the
+destination after its own <code>rol eax,16</code>; the second
+<code>rol 16</code> of both registers then exposes bytes 0 and 1. The
+<code>+0x20202020</code> cannot carry between lanes because each lane is
+at most 31. 0x11c445 is the 6-bit version
+(<code>and 0xfcfcfcfc; rol 14</code>, rows 0-63) and 0x11c490 / 0x11c503
+double the level and clamp it with a compare per byte.</p>
+<h2
+id="4-a-box-blur-whose-cost-does-not-depend-on-its-width-0x11c91d-0x11c9d4">4.
+A box blur whose cost does not depend on its width (0x11c91d,
+0x11c9d4)</h2>
+<p>Several scenes call it (from the trace: the opening, the photo scenes
+at 1:07 and 2:38, and the icon scene from 3:42, where a moving band of
+the picture is blurred <em>(from the picture)</em>). 0x11c91d first
+builds a division table
+(<code>[ebp+i] = min(i*step, 0xffffff) &gt;&gt; 16</code>, i.e.
+<code>i * gain / width</code>, saturated), then keeps a running sum of
+the window in <code>bx</code>:</p>
+<pre><code>11c963: xor  ebx,ebx
+11c965: add  bl,[esi]             ; initial window sum, 16 bits in bh:bl
+11c967: inc  esi
+11c968: adc  bh,0x0
+11c96b: dec  ecx
+11c96c: jne  0x11c965
+        ...
+11c974: mov  al,[ebp+ebx*1+0x0]   ; output = table[sum]: the division is a lookup
+11c978: add  bl,[edx+esi*1]       ; + pixel entering the window (edx = width)
+11c97b: adc  bh,ch                ; ch = 0 here
+11c97d: sub  bl,[esi]             ; - pixel leaving it
+11c97f: sbb  bh,ch
+11c981: mov  ah,[ebp+ebx*1+0x0]
+        ... 4 pixels per dword store
+11c9c4: add  edi,0x140            ; next destination row</code></pre>
+<p>Per pixel: one table load, one add and one subtract with carry,
+whatever the width. <code>ch</code> is zero because the setup loop just
+counted <code>ecx</code> down to 0, so <code>adc bh,ch</code> is an "add
+carry" without spending a register, and the 16-bit sum is directly the
+table index.</p>
+<p>The <code>add edi,0x140</code> is <strong>patched at run
+time</strong>: the four-byte routine at 0x11c9d4 is
+<code>mov [0x11c9c6],eax; ret</code>, which writes its argument over the
+immediate of that instruction (0x11c9c4 + 2), setting the destination
+stride. Self-modifying code was free on a 486 for code not yet in the
+prefetch queue. All three call sites (0x115152, 0x115984, 0x12a9b8) pass
+320, the value already in the binary, which is the only reason a static
+recompile that bakes the immediate in can be exact here.</p>
+<h2
+id="5-antialiased-glow-lines-three-pixels-per-add-0x11bf7e-0x11bfb7">5.
+Antialiased glow lines: three pixels per <code>add</code> (0x11bf7e,
+0x11bfb7)</h2>
+<p>The wireframe and string-art scenes (0:43-0:56, 1:24-1:34, 2:31-2:38)
+draw thousands of lines per frame (6301 calls of the line clipper
+0x12acf0 per frame at 1:30) into a buffer of <em>counts</em>, not
+colours; the palette turns counts into light. The x-major line:</p>
+<pre><code>11bfb8: mov  esi,0x100
+11bfbd: mov  ebp,0x10201
+        ...
+11bfce: shl  eax,0x10             ; slope dy/dx as a 0.16 fraction in the top half
+11bfd1: xor  ebx,ebx
+11bfd3: add  [edi-0x142],esi      ; row above:   +1 at x-1
+11bfd9: add  [edi-0x2],ebp        ; this row:    +1, +2, +1 at x-2, x-1, x
+11bfdc: add  [edi+0x13e],esi      ; row below:   +1 at x-1
+11bfe2: inc  edi
+11bfe3: add  ebx,eax              ; fraction accumulates in the top 16 bits
+11bfe5: jae  0x11bfed             ; no carry: same row
+11bfe7: add  edi,0x140            ; carry: one row down
+11bfed: dec  ecx
+11bfee: jne  0x11bfd3</code></pre>
+<p>Each step stamps a small cross-shaped brush (1 / 1 2 1 / 1) with
+<strong>three unaligned dword adds</strong>: <code>0x10201</code> adds
+1, 2, 1 to three consecutive bytes, <code>0x100</code> adds 1 to the
+middle one. The fraction lives in the top half of <code>ebx</code> so
+the carry out of bit 31 <em>is</em> the "step y" decision, with no
+compare. There is no saturation: the clipper (0x12acf0) keeps lines 3
+pixels away from the borders so the brush never leaves the buffer, and
+the palette ramps cover the counts that occur. The y-major routine
+0x11bf7e stamps the same brush with the roles swapped; 0x11bdff fills
+spans with <code>add [edi],0x10201</code> the same way.</p>
+<p><img src="figures/glow.png" alt="glow lines" /></p>
+<p><em>Frame 2850 and an 8x zoom: every line is a soft 3-pixel-wide
+stroke, and crossings add up.</em></p>
+<h2 id="6-film-grain-with-one-branch-for-two-saturations-0x11c789">6.
+Film grain with one branch for two saturations (0x11c789)</h2>
+<p>The photo scenes (vic, statix at 1:07 and 2:38) get animated
+grain:</p>
+<pre><code>11c790: call 0x134974             ; rand()
+11c795: and  eax,0x3fff
+11c79a: mov  si,ax                ; random start inside a 64 KB-aligned noise table: only the low 16 bits of esi change
+11c79d: mov  ecx,0xfa0            ; 4000 dwords = a quarter of the screen
+11c7a2: mov  edx,[esi]            ; 4 signed noise bytes
+11c7a4: mov  eax,[edi]            ; 4 pixels, 0..127
+11c7a6: add  al,dl
+11c7a8: js   0x11c7d3             ; result outside 0..127 -&gt; fix up out of line
+11c7aa: add  ah,dh
+11c7ac: js   0x11c7dd
+       ... rol, bytes 2 and 3, store
+11c7d3: jl   0x11c7d9             ; SF != OF: real underflow -&gt; 0
+11c7d5: mov  al,0x7f              ; otherwise overflow past 127 -&gt; 127
+11c7d7: jmp  0x11c7aa
+11c7d9: xor  al,al
+11c7db: jmp  0x11c7aa</code></pre>
+<p>The pixels of these scenes use only values 0-127, so a signed byte
+add of signed noise leaves the result with bit 7 clear whenever it is in
+range: one <code>js</code> (not taken) is the whole fast path. When it
+is taken, the overflow flag tells the two cases apart: <code>jl</code>
+(SF != OF) means the true sum went below 0, otherwise it went above 127.
+<code>mov si,ax</code> picks a random window of the noise table by
+replacing only the low half of the pointer; the routine does this four
+times per frame, one quarter of the screen each.</p>
+<p><img src="figures/grain.png" alt="grain" /></p>
+<h2
+id="7-affine-texture-spans-one-load-and-one-add-per-pixel-0x11ee85-span-setup-at-0x11f5c1">7.
+Affine texture spans: one load and one add per pixel (0x11ee85, span
+setup at 0x11f5c1)</h2>
+<p>The textured triangles of the 3D objects (the spiked blob, the copper
+bowl) use affine mapping, where du/dx and dv/dx are constant over the
+triangle. 0x11ee85 exploits that: before the spans, it precomputes for
+each horizontal offset the <strong>address increment</strong> that moves
+to the next texel, fractions and carries included, into a table at
+0x156278:</p>
+<pre><code>11f5c1: mov  edi,0x156278
+        ...                       ; al, ah = integer steps of u, v; dl, dh = their fractions
+11f5e1: mov  [edi],eax            ; increment for this pixel: integer part
+11f5e3: add  bl,dl                ; accumulate the u fraction
+11f5e5: adc  byte [edi],0x0       ;   carry -&gt; one more texel in u
+        ...                       ; same for v in the second byte (with sign fix-ups)
+11f5f9: add  edi,0x4
+11f5fc: inc  ecx
+11f5fd: jne  0x11f5e1</code></pre>
+<p>The span loop is then reduced to a load and an add, two pixels per
+word store after aligning <code>edi</code>:</p>
+<pre><code>11f66d: mov  al,[ebx]             ; texel
+11f66f: add  ebx,[esi]            ; next texel address: precomputed step
+11f671: mov  ah,[ebx]
+11f673: add  ebx,[esi+0x4]
+11f676: mov  [edi],ax</code></pre>
+<p>Every span of the triangle uses the same table because the fractional
+pattern of an affine mapping is identical on each line, <em>if</em> each
+span starts on a whole texel. That is the approximation: the span start
+takes only the integer texel
+(<code>movzx ebx,byte [edx*4+0x157719]</code>,
+<code>mov bh,[edx*4+0x15771b]</code>), the sub-texel fraction at the
+left edge is dropped.</p>
+<h2 id="8-rep-stosw-then-adc-ecxecx-0x11ff20">8. <code>rep stosw</code>,
+then <code>adc ecx,ecx</code> (0x11ff20)</h2>
+<p>A span fill of 0x11f88b, for an even or odd length:</p>
+<pre><code>11ff20: shr  ecx,1                ; words to store; CF = odd length
+11ff22: rep stos word [edi],ax
+11ff25: adc  ecx,ecx              ; ecx is 0 after rep: becomes CF
+11ff27: rep stos byte [edi],al    ; 0 or 1 byte</code></pre>
+<p><code>rep stos</code> does not touch the flags, so the carry from
+<code>shr</code> survives the word loop and becomes the count of the
+trailing byte.</p>
+<h2
+id="9-lzw-that-stops-anywhere-and-resumes-and-a-one-bit-loop-counter-0x11ba78-0x11bb5e">9.
+LZW that stops anywhere and resumes, and a one-bit loop counter
+(0x11ba78, 0x11bb5e)</h2>
+<p>Pictures and video are LZW-compressed (the <code>.LZW</code> files;
+the table loaders 0x1106a8 and 0x110824 also accept LZW data). The
+decoder 0x11ba78 can be asked for exactly N output bytes: it keeps its
+whole state in memory (input pointer at 0x19753c, bit buffer at
+0x197540, the pending part of the current string at 0x197544) and
+returns in the middle of a string when the count is reached. The video
+scenes call it every frame for the next frame's data, so decompression
+is spread over the playback (from the trace: 1120 code reads per frame
+at 1:17). Codes are 9 bits at start; 0x100 ends the stream, 0x101 widens
+the codes by one bit, 0x102 resets the dictionary (8-byte entries
+<code>{char, prefix}</code> at <code>[0x18ec44]</code>).</p>
+<p>The code reader reads one bit per iteration, MSB first:</p>
+<pre><code>11bb5e: mov  bl,cl
+11bb60: mov  cl,[0x197528]        ; code width
+11bb66: xor  eax,eax
+11bb68: mov  ebp,0x80000000
+11bb6d: rol  ebp,cl               ; ebp = 1 &lt;&lt; (width-1)
+11bb6f: mov  cl,bl
+11bb71: cmp  dh,0x80              ; dh = input bit mask
+11bb74: jne  0x11bb79
+11bb76: mov  dl,[esi]             ; mask back at the top: next input byte
+11bb78: inc  esi
+11bb79: test dh,dl
+11bb7b: je   0x11bb7f
+11bb7d: or   eax,ebp              ; set the output bit
+11bb7f: ror  dh,1                 ; next input bit
+11bb81: shr  ebp,1                ; next output bit; zero when done
+11bb83: jne  0x11bb71</code></pre>
+<p><code>ebp</code> is both the output bit to set and the loop counter:
+<code>shr ebp,1</code> sets ZF after the last bit. <code>rol</code> of
+0x80000000 by the width produces <code>1 &lt;&lt; (width-1)</code>
+without a subtraction. Slow by design (one iteration per bit), but
+small.</p>
+<h2
+id="10-rejecting-a-triangle-by-adding-outcodes-0x11e223-0x11ee85-0x11f88b-0x1221cc">10.
+Rejecting a triangle by adding outcodes (0x11e223, 0x11ee85, 0x11f88b,
+0x1221cc)</h2>
+<p>Each triangle filler starts with the same test, for y and then for
+x:</p>
+<pre><code>11e23c: xor  cl,cl
+11e23e: cmp  dword [esi+0x4],0x0  ; vertex 0: y &lt; 0 -&gt; -1, y &gt;= 200 -&gt; +1
+11e242: jge  0x11e248
+11e244: dec  cl
+11e246: jmp  0x11e253
+11e248: cmp  dword [esi+0x4],0xc8
+11e24f: jl   0x11e253
+11e251: inc  cl
+        ... vertices 1 and 2
+11e27d: cmp  cl,0x3               ; all three below
+11e280: je   0x122bd0             ;   -&gt; nothing to draw
+11e286: cmp  cl,0xfd              ; all three above (-3)
+11e289: je   0x122bd0</code></pre>
+<p>Instead of the usual outcode bitmasks and an AND, each vertex
+contributes -1, 0 or +1 and the sum is compared with +-3: only "all
+three on the same side" gives +-3. The x test uses 0x1400000 (320 in
+16.16 fixed point). 0x1221cc is the same filler for a 128-line buffer
+(textures drawn off-screen).</p>
+<h2 id="11-the-timer-callback-c-code-at-interrupt-time-0x11bc01">11. The
+timer callback: C code at interrupt time (0x11bc01)</h2>
+<p>MIDAS calls the demo's callback 0x11bc01 from its 70 Hz timer
+interrupt:</p>
+<pre><code>11bc01: pusha
+11bc02: pushf
+        ... push ds/es/fs/gs, cld, reload ds (0x134cec)
+11bc0f: fstenv [0x155d21]
+11bc16: fsave  [0x155da1]         ; the FPU is free for the callbacks
+11bc1d: inc    byte [0x155bdc]    ; re-entrancy counter
+11bc23: cmp    byte [0x155bdc],0x1
+11bc2a: jne    0x11bc6e           ; already inside: do nothing
+11bc32: inc    dword [0x15d69c]   ; tick counters
+11bc38: inc    dword [0x158120]
+11bc3e: call   0x1133b0           ; song position -&gt; order*64+row at 0x19b844
+11bc43: call   0x110124           ; palette fade step
+11bc48: mov    esi,0x18ec04       ; up to 8 registered callbacks
+11bc4d: mov    ecx,0x8
+11bc52: mov    ebx,[esi]
+11bc54: or     ebx,ebx
+11bc56: je     0x11bc5c
+11bc58: pusha
+11bc59: call   ebx
+11bc5b: popa
+        ...
+11bc62: mov    ebx,[0x15d698]     ; plus the current scene&#39;s own tick callback
+11bc68: or     ebx,ebx
+11bc6a: je     0x11bc6e
+11bc6c: call   ebx
+11bc6e: dec    byte [0x155bdc]
+11bc74: frstor [0x155da1]</code></pre>
+<p>Saving the whole FPU state (108 bytes) lets the scenes' tick
+callbacks animate in floating point inside the interrupt (the opening's
+callback 0x11448c does <code>fld/fadd/fstp</code> on its parameters),
+and the byte counter makes a nested tick a no-op instead of a crash. The
+design has a consequence for anyone reproducing the demo: animation
+state changes at tick time, i.e. at an arbitrary instruction of the
+frame being drawn. That is why the port's reference capture delivers the
+ticks at frame boundaries (README, "flip-locked golden").</p>
+<h2 id="what-made-the-port-hard-seen-from-the-asm">What made the port
+hard, seen from the asm</h2>
+<ul>
+<li><strong>Self-modifying code</strong> (section 4): harmless here only
+because the patched value never changes.</li>
+<li><strong>The interrupt-time callbacks</strong> (section 11) change
+scene state in the middle of a frame; reproducing a real PC's
+interleaving would need instruction-exact interrupt timing. The port
+fixes the schedule instead.</li>
+<li><strong>Out-of-line saturation paths</strong> (sections 1 and 6) and
+jumps into the middle of loops made the linear disassembly desynchronise
+in places; <code>re/rc/mk_fix.py</code> re-disassembles from every call
+target.</li>
+<li>Everything else, the packed registers, carries between
+sub-registers, <code>adc</code>/<code>sbb</code> with partial registers,
+unaligned dword adds, is ordinary integer x86 and translates
+mechanically.</li>
+</ul>
+</body>
+</html>

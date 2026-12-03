@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>303 - the original demo</title>
+<meta name="description" content="303 by Acme (x97, April 1997): credits, NFO, files and how the DOS original is built.">
+<link rel="stylesheet" href="site.css">
+</head><body>
+<nav class="site"><span class="brand">303</span><a href="index.html">Player</a><a class="on" href="about.html">The demo</a><a href="porting.html">How it was ported</a><a href="writeups/WRITEUP-effects.html">Effects write-up</a><a href="writeups/WRITEUP-asm.html">Asm write-up</a><a href="https://github.com/kassoulet/303_by_acme">Source</a></nav>
+<main class="doc">
+<h1>303</h1>
+<p class="lead">Acme "and people" - x97, 6 April 1997 - DOS demo, VGA 320x200 in 256 colours - <a href="index.html">watch it</a></p>
+
+<p>303 is a four-minute demo released by <b>Acme</b> at the x97 demo competition. It is named after the Roland TB-303 bass synthesizer, whose photograph closes it, and it is, in the words of its NFO, perhaps "the first original song-demo": the music is vic's, and so is the voice over it, whose words the demo flashes on screen ("put mustard / on your joints", "i control / your soul", "every move / cannot be / surpassed"). The NFO tells the rest: made in four days, "finished 10 minutes before the demo compo, 4 hours after the deadline", at the cost of two motherboards, a video capture card, an MPEG compressor, two hard disks and one whole PC, "and hey. They all belonged to vic."</p>
+<p>It mixes everything a 1997 PC demo could throw at a VGA card: texture-mapped feedback tunnels, string art made of thousands of glowing lines, 3D objects over a hexagon-tiled tunnel, digitised photographs with animated film grain, and <b>full-screen video</b> of a breakdancer and of an office, decoded in real time by the demo's own codec, all synchronised to a module whose vocal samples are MPEG-compressed.</p>
+
+<figure><img src="assets/g1650.webp" alt="a breakdancer in a video frame, the words for beauty over him" width="480" height="360"><figcaption>Frame 1650 (1:17), rendered by the port: the breakdancer video with the lyrics.</figcaption></figure>
+
+<h2>Credits</h2>
+<table>
+<tr><th>code</th><td>statix (in-demo credit "statix code"; the executable's help screen reads "MUSTARD - demo by Alex statix Evans (c) Copyright 1997")</td></tr>
+<tr><th>music, voice</th><td>vic (in-demo credit "vic music"; NFO: "that was vic's voice you heard")</td></tr>
+<tr><th>design + graphics</th><td>AAP</td></tr>
+<tr><th>drawing lots of pictures that did not get in</th><td>Acryl</td></tr>
+<tr><th>the breakdancer</th><td>Harlequin</td></tr>
+<tr><th>video capture card</th><td>Ravian</td></tr>
+<tr><th>the last computer standing</th><td>Simstim</td></tr>
+<tr><th>sound system</th><td>MIDAS by Petteri Kangaslampi and Jarno Paananen, "with super-whizzo Vocal extensions by statix! (all cheer)"; "PolyTracker loader hacked together by statix!"</td></tr>
+</table>
+
+<h2>The archive</h2>
+<table>
+<tr><th>file</th><th>what it is</th></tr>
+<tr><td><code>303.EXE</code></td><td>the demo (414 KB): a Watcom 16-bit stub that starts a DOS extender, followed by the 32-bit Watcom C program as a LE executable (code 220 KB, data + bss 1.6 MB)</td></tr>
+<tr><td><code>GARLIC.PAK</code></td><td>the music, a PolyTracker (PTM) module: 30 channels, 37 orders, 90 samples</td></tr>
+<tr><td><code>KETCHUP.PAK</code></td><td>43 of those samples (beeps, beats, the voice), stored apart as MPEG-1 Layer II audio, 32 kHz mono</td></tr>
+<tr><td><code>MUSTARD.PAK</code></td><td>the "packed library file" of pictures, textures and fonts, opened by name (<code>opening1.raw</code>, <code>303b.raw</code>, <code>wipeout.raw</code>, <code>phong.raw</code>, <code>fontblur.raw</code>, <code>final.raw</code>...)</td></tr>
+<tr><td><code>HARL.LZW</code>, <code>VS.LZW</code>, <code>ALEX.LZW</code></td><td>the video sequences, LZW-compressed</td></tr>
+<tr><td><code>PARANOID.LZW</code></td><td>more LZW data, opened together with a small font</td></tr>
+<tr><td><code>303.NFO</code>, <code>FILE_ID.DIZ</code>, <code>Skynet.nfo</code></td><td>the NFO below, the BBS description, and the file-site banner of the archive it was downloaded from</td></tr>
+</table>
+<p>Command line, from the help screen: <code>-v</code> disables vertical retrace syncing, <code>-n</code> runs without sound, <code>-s</code>/<code>-c</code> select the sound card, <code>-p n</code> sets how many seconds of vocal unpacking happen before the demo starts ("slow computers will require more unpacking time at the start to avoid cracks in the vocals").</p>
+
+<h2>How the original is built</h2>
+<h3>The program</h3>
+<p>A Watcom C program (scenes, 3D engine, loaders, table builders; about 175 functions in the demo's own code, before the C library and MIDAS), plus a block of hand-written 32-bit assembly (0x11b648-0x122bd0 in the port's addresses) for everything that touches pixels: texture grid expanders, colour-table blends, glow lines, box blur, film grain, triangle fillers, an LZW decoder and the video decoder. The music runs on MIDAS, with a PolyTracker loader and an MPEG audio decoder for the vocals added by statix.</p>
+<h3>The screen</h3>
+<p>VGA mode 13h: 320x200, one byte per pixel, 256 colours from a programmable palette. Every effect draws into a 64 000-byte buffer and the finished frame is copied to the screen in one go. Since there is no true colour, blending, shading and transparency are looked up in two precomputed 64 KB tables ("palette colour closest to this mix"). The 320x200 picture filled a 4:3 monitor, so its pixels are 20% taller than wide; the player keeps that.</p>
+<h3>Time and music</h3>
+<p>MIDAS runs the PC timer at 70 Hz. At each tick, the demo's callback reads the song position (order and row), advances counters, steps palette fades and calls the running scene's own animation routine, in floating point, inside the interrupt. The main program is a list of scenes, each one looping over frames until the song reaches a given position, so the demo stays in sync on any machine: a slow PC just draws fewer frames.</p>
+<h3>The video</h3>
+<p>The digitised sequences use a codec written for the demo: 4x4 blocks with a zigzag scan and frequency-dependent quantisation, a 4-point integer DCT computed with lookup tables, luminance at 160x96 and colour at 80x48, LZW on top. Playback upsamples to 320x192 with a 4x4 Bayer ordered dither into a palette of 16 colour groups of 16 shades. The details are in the <a href="writeups/WRITEUP-asm.html">asm write-up</a>.</p>
+
+<h2>303.NFO</h2>
+<p>As shipped, minus the authors' e-mail addresses.</p>
+<pre class="ascii">303 - x97 demo by acme and people.
+6 april 97
+finished 10 minutes before the demo compo, 4 hours after the deadline.
+Thanks to the ever patient organisers (success) for a great party.
+
+And now the part for those unsung heroes of the demo making process:
+
+AAP = design + graphics
+ACRYL = drawing lots of pictures I didn&#x27;t get time to put in
+HARLEQUIN = the breakdancer in the demo
+RAVIAN = for sorting out the video capture card
+SIMSTIM = giving (risking?) his computer when it was the only one left alive
+
+and of course that was vic&#x27;s voice you heard. Is this the first
+original song-demo? :)
+
+also featuring vic (the serious looking guy) with simstim behind...
+and some red headed freak.
+
+The authors of this work accept no responsibility for any consequences of
+the use (or misuse) of this product, whether they be direct or indirect
+consequences of its use. blah blah blah
+
+Well having said that, this is the most expensive demo ever! In the process
+of making it in the last 4 days we have killed
+
+2 motherboards (one lasted just 36 hours out of the shop)
+1 video capture card
+1 mpeg compressor
+1 hard disk physically trashed
+1 hard disk reformatted
+and an entire PC out of operation (cause of death: unknown)
+
+and hey. They all belonged to vic. haha.
+
+So that&#x27;s why this demo seems a little unfinished, is bugged as hell and
+totally untested.
+
+hope you enjoyed it
+
+vic + statix
+
+(moo)</pre>
+</main>
+<footer class="site"><a href="index.html">Back to the player</a> - <a href="porting.html">How it was ported</a></footer>
+</body></html>

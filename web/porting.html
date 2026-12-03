@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>303 - how it was ported</title>
+<meta name="description" content="How 303.EXE (Acme, 1997) was loaded, emulated under Unicorn, statically recompiled from x86 to JavaScript and made bit-exact on all 5207 frames.">
+<link rel="stylesheet" href="site.css">
+</head><body>
+<nav class="site"><span class="brand">303</span><a href="index.html">Player</a><a href="about.html">The demo</a><a class="on" href="porting.html">How it was ported</a><a href="writeups/WRITEUP-effects.html">Effects write-up</a><a href="writeups/WRITEUP-asm.html">Asm write-up</a><a href="https://github.com/kassoulet/303_by_acme">Source</a></nav>
+<main class="doc">
+<h1>How it was ported</h1>
+<p class="lead">No effect was rewritten by hand. The original machine code runs in the browser, translated instruction by instruction to JavaScript, and each of its 5207 frames was checked byte for byte against the original running in an emulator.</p>
+
+<div class="flow" aria-label="pipeline">
+<div class="row"><span class="box"><b>303.EXE</b> MZ stub + LE (DOS/4GW style)</span><span class="arr">&rarr; le.py: objects + 10 425 fixups &rarr;</span><span class="box"><b>flat image</b> code + data</span></div>
+<div class="row"><span class="box"><b>flat image</b></span><span class="arr">&rarr; Unicorn + DOS/DPMI/VGA stubs, 70 Hz ticks, flip hook &rarr;</span><span class="box"><b>golden frames</b> 5208 x 320x200 + palettes</span></div>
+<div class="row"><span class="box"><b>snapshot</b> at flip 0</span><span class="arr">&rarr; objdump listing &rarr; x86js.py &rarr;</span><span class="box"><b>acme.gen.mjs</b> recompiled JS</span><span class="arr">+</span><span class="box"><b>x86rt.mjs</b> flat memory, x87</span><span class="arr">+</span><span class="box"><b>dos.mjs</b> int 21h, ports</span></div>
+<div class="row"><span class="box"><b>recompiled frames</b></span><span class="arr">&harr; byte diff &harr;</span><span class="box"><b>golden frames</b></span><span class="arr">&rarr; 0 differing pixels on frames 1..5207</span></div>
+</div>
+
+<p>The long-form log of every step, dead ends included, is <a href="https://github.com/kassoulet/303_by_acme/blob/main/re/NOTES.md"><code>re/NOTES.md</code></a>; the <a href="writeups/WRITEUP-effects.html">effects</a> and <a href="writeups/WRITEUP-asm.html">asm</a> write-ups describe what the code does. This page is the overview.</p>
+
+<h2 id="load">1. Loading the executable</h2>
+<p><code>303.EXE</code> is not packed. It is a Watcom "stub exec" MZ program (which would normally start DOS/4GW) followed, at file offset 0x2c80, by a <b>LE</b> linear executable: two objects (code, 0x36c85 bytes; data + bss, 0x19b480 bytes), stored as plain 4 KB pages, with 10 425 fixups (32-bit offsets, self-relative calls and three 16-bit selector fixups, all internal). <code>re/le.py</code> parses it, places the objects and applies the fixups, so the "unpacking" is a loader of about forty lines. The entry point is Watcom's <code>cstart</code>.</p>
+
+<h2 id="emulate">2. Running the original in an emulator</h2>
+<p>The loaded image runs under <a href="https://www.unicorn-engine.org/">Unicorn</a> (the CPU emulator of QEMU, driven from Python, <code>re/emucore.py</code>), with stubs for what lies outside the CPU: DOS file and memory calls, the DOS/4GW DPMI calls the runtime uses, VGA mode 13h and its palette ports, the PC timer. The demo is run with <code>-n</code> (no sound): the MIDAS player code still runs, with its "no sound" device. Things that had to be found on the way:</p>
+<ul>
+<li><b>Selectors and limits.</b> The PSP and environment selectors live in the GDT, not the LDT, and the data segment limit must be large: Watcom's <code>sbrk</code> asks for it with <code>lsl</code>, and a small one ends with "Not enough memory to allocate file structures".</li>
+<li><b>The timer.</b> MIDAS programs the PIT to 70 Hz and installs its handler through the DOS/4GW "set protected-mode vector" call; the handler chains to the previous one with <code>pushf; call far</code>, which needed a harmless <code>iretd</code> stub placed where DOS buffers would not overwrite it. Without timer interrupts the main loop waits forever for the music position to move.</li>
+<li><b>The objects overlapped the VGA window.</b> Loaded at their link addresses (code at 0x10000, a 1.6 MB data object at 0x50000), variables at 0xA1300 sat inside the 0xA0000 screen window: every flip overwrote them, and the demo crashed after 110 s. All objects are now shifted by 1 MB.</li>
+</ul>
+<p>The load phase (LZW decompression, module loading, noise generation and contour tracing) takes about 1.2 billion instructions before the first frame.</p>
+
+<h2 id="golden">3. Golden frames, flip-locked</h2>
+<p>The demo draws each frame into a 64 000-byte buffer in memory and copies it to the screen with one routine (0x11bbec, a <code>rep movsd</code>). A hook on that copy records the frame, the VGA palette, the timer tick count and the MIDAS song position (order and row) at each flip.</p>
+<p>The first captures delivered the timer interrupt every N emulated instructions, like a real PC. That makes the interrupt land in the middle of rendering loops, and the interrupt changes what the effects read (frame counters, the song position, noise state). A translation that does not count instructions cannot reproduce that. Three attempts are recorded in the notes: injecting the ticks at the flip with a one-frame lag (205 exact frames), counting guest instructions in the generated code and firing the interrupt at the same count (246 exact frames, then off by one instruction here and there), and finally the approach that worked:</p>
+<p>The golden is re-captured <b>flip-locked</b> (<code>re/gold2.py</code>): the number of ticks of each frame is taken from the free-running capture (<code>re/ticks.json</code>), and all ticks of frame <i>k</i> are delivered at once, right after flip <i>k</i> returns, each handler run to completion. The recompile applies the same rule. This is a valid run of the demo, but it is the run <i>for that schedule</i>, not what a real PC with interrupts arriving mid-frame would show.</p>
+<p>One wrong diagnosis is worth recording: for a while the golden seemed to break at frame 967 with a "flip inside the interrupt handler". It was a Unicorn artefact: <code>emu_start(until=...)</code> is ignored when the stop address was already translated in a block without it, so the interrupt run overshot into the main program. A permanent code hook on the flip return fixed it; there are no nested flips in the demo.</p>
+
+<h2 id="recompile">4. Static recompilation, x86 to JavaScript</h2>
+<p>The code object is disassembled with objdump and translated by <code>re/rc/x86js.py</code> (the recompiler first written for an earlier port, extended here) into one JavaScript module of 410 functions. Each original function becomes a JavaScript function whose body is a <code>switch</code> over instruction addresses, one <code>case</code> per instruction, falling through to the next, so any jump target can be entered directly. Registers are JavaScript variables, memory is one flat buffer with the original addresses. An excerpt, the start of the texture-grid inner loop described in the asm write-up:</p>
+<pre><code>case 0x11d1b5:/*mov bh,dh*/ ebx=(ebx&amp;~0xff00)|(((((edx&gt;&gt;8)&amp;0xff))&amp;0xff)&lt;&lt;8);
+case 0x11d1b7:/*add edx,ebp*/ a_=(edx)&gt;&gt;&gt;0;b_=(ebp)&gt;&gt;&gt;0;q_=a_+b_+0;t=q_|0;cf=q_&gt;0xffffffff;of=(((a_^t)&amp;(b_^t))&gt;&gt;&gt;31&amp;1)===1;zf=(t)===0;sf=((t&gt;&gt;&gt;31)&amp;1)===1;edx=(t)|0;
+case 0x11d1b9:/*mov al,BYTE PTR [ebx]*/ eax=(eax&amp;~0xff)|((rd8((ebx|0)))&amp;0xff);
+case 0x11d1bb:/*mov bh,dh*/ ebx=(ebx&amp;~0xff00)|(((((edx&gt;&gt;8)&amp;0xff))&amp;0xff)&lt;&lt;8);
+case 0x11d1bd:/*adc bl,cl*/ a_=(ebx&amp;0xff);b_=(ecx&amp;0xff);q_=a_+b_+(cf?1:0);t=q_&amp;0xff;ebx=(ebx&amp;~0xff)|((t)&amp;0xff);</code></pre>
+<p>What makes it practical:</p>
+<ul>
+<li><b>Start after loading.</b> The JavaScript starts from a <b>snapshot</b> of the emulator's memory and registers at the return of the first flip (non-zero 4 KB pages, 2.3 MB). The loader is not re-run, but everything after it is recompiled: the scene code, the hand-written asm, the MIDAS player with its no-sound device, the LZW decoder and the C runtime's file I/O, which reads <code>ALEX.LZW</code>, <code>HARL.LZW</code>, <code>VS.LZW</code>, <code>PARANOID.LZW</code> and <code>MUSTARD.PAK</code> through an emulated DOS <code>int 21h</code> (<code>dos.mjs</code>), as the demo loads some pictures between scenes.</li>
+<li><b>Few natives.</b> Replaced by JavaScript: the flip (a copy), <code>printf</code>, the keyboard test, the C library's <code>sin</code>/<code>cos</code>/<code>atan</code>/<code>sqrt</code> wrappers, its truncating <code>frndint</code> helper and one <code>memmove</code>. The sqrt wrapper had to reproduce what Watcom's <code>matherr</code> does on a negative argument (push +0.0), or the x87 stack leaked at frame 1076.</li>
+<li><b>Indirect calls.</b> Scene tables and MIDAS device tables call addresses that the linear listing does not mark as functions (some were even mis-disassembled as data). The run stops on "indirect call to a non-function", the target goes into <code>re/rc/entries.txt</code> and the module is regenerated; 61 were found this way.</li>
+<li><b>Ports.</b> The demo polls the VGA retrace bit and reads the PIT counter; both answers come from a shared counter of port reads that is saved in the snapshot, so the recompile sees the same values as the emulator.</li>
+<li><b>x87 precision.</b> The demo runs the FPU in the DOS/4GW default, 64-bit extended precision. The runtime computes in doubles with 53-bit rounding (<code>setPC53</code>). That is not the same arithmetic, but it reproduced every frame here; a different host <code>Math.sin</code> could in principle change a pixel.</li>
+<li><b>Self-modifying code.</b> One routine patches the immediate of its own <code>add edi,320</code> (0x11c9d4, see the asm write-up). The recompiler bakes the original immediate in; this is only correct because every call site in the demo writes 320, the value already there.</li>
+</ul>
+
+<h2 id="player">5. The player</h2>
+<p>The recompiled program runs in a Web Worker from the snapshot and posts every frame (320x200 palette indices + the 6-bit VGA palette). The page keeps the frames <b>deflate-compressed</b> (<code>CompressionStream</code>, about 147 MB for the whole demo instead of 333 MB) and inflates only a window around the play position, so a seek to any frame already computed is immediate and exact; nothing is evicted, so no checkpoints are needed.</p>
+<p>The worker always starts at the beginning, and it is not always ahead of the music: some scenes cost more than their screen time (see the README for measurements). Wherever a frame does not exist yet, at the start or after a seek forward, the player shows the same moment from a <b>lossy VP9 video</b> of the emulator capture. The status line under the player says which source is on screen.</p>
+<p><b>Timing.</b> The demo is driven by the music: its scenes wait for MIDAS song positions. At each flip the capture recorded the order and row; libopenmpt converts those to seconds in the module (<code>recompile/mt.json</code>), and the frame shown at music time <i>t</i> is the last one whose time is &le; <i>t</i>. The picture clock follows the module position reported by the audio worklet.</p>
+<p><b>Music.</b> <code>GARLIC.PAK</code> is a bare PolyTracker (PTM) module, but 43 of its 90 samples (the bleeps, the beats and vic's voice) are not in it: their offsets point into a separate bank, <code>KETCHUP.PAK</code>, an MPEG-1 Layer II stream that the demo decodes at start-up with its own "vocal extensions" to MIDAS. <code>web/tools/mkmusic.py</code> decodes it with ffmpeg, reduces it to the 8-bit samples the module expects and appends it to the PTM, re-pointing only those offsets. libopenmpt plays the result.</p>
+
+<h2 id="results">6. Results and limits</h2>
+<table><tr><th>what</th><th>status</th></tr>
+<tr><td>frames 1..5207 (the whole demo after the snapshot)</td><td><b>exact</b>, 0 differing pixels against the flip-locked Unicorn golden (<code>node web/tools/rctest.mjs GOLDEN_DIR</code>)</td></tr>
+<tr><td>frame 0</td><td>is the snapshot itself; the player shows it from the video</td></tr>
+<tr><td>music</td><td>the demo's own module and vocal bank, played by libopenmpt, not by MIDAS; never listened to during the port (no audio device on the test machine)</td></tr></table>
+<ul>
+<li>The golden is flip-locked (section 3): exact for that tick schedule, not a record of real-PC timing.</li>
+<li>The demo was captured with <code>-n</code>; there is no reference audio. The vocal decode (ffmpeg instead of the demo's decoder, truncated to 8 bits), MIDAS' mixer versus libopenmpt, and the latency between the MIDAS position and a real sound card's output are not verified. <code>?off=SECONDS</code> shifts the picture against the music.</li>
+<li>The fallback video is lossy (VP9). It is a stand-in shown only where an exact frame has not been computed yet.</li>
+</ul>
+
+<h2 id="tools">The tools</h2>
+<p>All in the <a href="https://github.com/kassoulet/303_by_acme">repository</a>: <code>re/le.py</code> (LE loader), <code>re/emucore.py</code> + <code>re/tick.py</code> (Unicorn harness, 70 Hz ticks), <code>re/gold.py</code> / <code>re/gold2.py</code> (free-running and flip-locked captures), <code>re/snap.py</code> (snapshot), <code>re/rc/x86js.py</code> + <code>gen.sh</code> (the recompiler), <code>re/rc/run.mjs</code> and <code>web/tools/rctest.mjs</code> (frame-by-frame comparison), <code>web/tools/mkrc.py</code>, <code>pack.py</code>, <code>mkmusic.py</code> (web assets), <code>web/tools/full.mjs</code> and <code>shot.mjs</code> (headless browser tests).</p>
+</main>
+<footer class="site"><a href="index.html">Back to the player</a> - <a href="about.html">The original demo</a></footer>
+</body></html>
