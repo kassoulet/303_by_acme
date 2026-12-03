@@ -1,5 +1,7 @@
 # 303 (Acme, 1997) - reverse engineering + bit-exact web port
 
+> **Work in progress:** the web player still runs a *mechanical translation* of the original machine code (static recompile, one JS line per x86 instruction), which is not a real port. A readable JavaScript port, effect by effect, is being written and will replace it; the recompile stays in `re/` only as a reference to diff the port against.
+
 DOS demo `303.EXE` (Watcom C 32-bit in a LE executable with a DOS/4GW-style stub, hand-written asm for the pixel work, MIDAS with statix'
 PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown 4:3**). The originals (EXE, PAK, LZW, NFO) are untracked and untouched.
 
