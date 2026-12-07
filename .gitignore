@@ -6,3 +6,4 @@ re/golden*/
 /*.LZW
 /*.PAK
 /re/rc/code.dis
+/re/rc/js/acme.hook.gen.mjs
