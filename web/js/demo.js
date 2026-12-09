@@ -15,7 +15,7 @@ class Heap {
   constructor() { this.mem = new Uint8Array(22 * 65536); this.used = new Array(22).fill(false); }
   slot(n) { return this.mem.subarray(n * 65536, n * 65536 + 65536); }
   view(n, off = 0) { return this.mem.subarray(n * 65536 + off); }   // from a buffer to the end of the heap
-  alloc() { for (let n = 8; n < 22; n++) if (!this.used[n]) { this.used[n] = true; const s = this.slot(n); s.fill(0); return s; } throw new Error('out of buffers'); }
+  alloc(from = 8) { for (let n = from; n < 22; n++) if (!this.used[n]) { this.used[n] = true; const s = this.slot(n); s.fill(0); return s; } throw new Error('out of buffers'); }
   free(buf) { if (!buf) { this.used.fill(false); return; } this.used[(buf.byteOffset - this.mem.byteOffset) / 65536] = false; }
 }
 
@@ -46,7 +46,9 @@ export class Demo {
     this.pos = timeline.pos0;
     this.vram = new Uint8Array(64000);
   }
+  // 0x110ab4 hands out buffers from slot 2 (over the fixed scene buffers 2-6), 0x110b2c from slot 8; both zero the buffer
   alloc() { return this.heap.alloc(); }
+  allocLow() { return this.heap.alloc(2); }
   free(b) { this.heap.free(b); }
   addCallback(f) { if (this.callbacks.includes(f)) return; const i = this.callbacks.indexOf(null); if (i >= 0) this.callbacks[i] = f; }   // 0x110bd8
   removeCallback(f) { for (let i = 0; i < 16; i++) if (!f || this.callbacks[i] === f) this.callbacks[i] = null; }                  // 0x110c0c
@@ -58,13 +60,38 @@ export class Demo {
     for (let i = 0; i < 8; i++) if (this.callbacks[i]) this.callbacks[i]();
     if (this.sceneTick) this.sceneTick();
   }
+  // what the script does between two scenes (e.g. 0x130e6e..0x130e67): refresh the song position, round it to the next pattern
+  // start (0x19b840), free every buffer (0x110bac(0)), remove every timer callback (0x110c0c(0)) and the scene's own one (0x15d698)
+  between() {
+    this.b840 = (this.pos + 0x20) & ~0x3f;
+    this.heap.free(); this.removeCallback(null); this.sceneTick = null;
+  }
   *script() {
     yield* tunnel(this);
+    this.between();
   }
-  // yields {k, frame, dac} for frames 0, 1, 2, ...
-  *frames() {
-    let k = 0;
-    for (const buf of this.script()) {
+  // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
+  // frame k-1): the shared state only; a scene's own variables are set up by the scene itself. Used by web/tools/scenetest.mjs.
+  restore(buf) {
+    const lo = buf.subarray(0, 0x200000), hi = buf.subarray(0x200000, 0x400000), dacs = buf.subarray(0x400000, 0x400300);
+    const info = JSON.parse(Buffer.from(buf.subarray(0x400300)).toString());
+    const dv = new DataView(lo.buffer, lo.byteOffset, lo.byteLength), i32 = a => dv.getInt32(a - 0x100000, true), f32at = a => dv.getFloat32(a - 0x100000, true);
+    const v = this.vga;
+    v.pal.set(lo.subarray(0x15faa8 - 0x100000, 0x15faa8 - 0x100000 + 768)); v.dac.set(dacs);
+    v.level = i32(0x152918); v.target = i32(0x15291c); v.speed = i32(0x18eba8); v.scale = f32at(0x152920); v.invert = i32(0x18ebb0);
+    this.rand.seed = i32(0x1581c4) >>> 0;
+    this.heap.mem.set(hi.subarray(0x10000, 0x10000 + 22 * 65536));
+    this.back.set(lo.subarray(0x15fda8 - 0x100000, 0x15fda8 - 0x100000 + 64000)); this.work.set(lo.subarray(0x16f7a8 - 0x100000, 0x16f7a8 - 0x100000 + 64000));
+    this.lift.a = f32at(0x19c628); this.lift.b = f32at(0x19c62c); this.clock6 = i32(0x152e88); this.lastPos = i32(0x152dbc);
+    this.frameTicks = i32(0x15d69c); this.pos = i32(0x19b844); this.tickNo = info.ticks;
+    this.b840 = i32(0x19b840);
+    this.removeCallback(null); this.sceneTick = null;
+    return info.k;
+  }
+  // yields {k, frame, dac} for frames k0, k0+1, ... of the given script (default: the whole demo from frame 0)
+  *frames(script = this.script(), k0 = 0) {
+    let k = k0;
+    for (const buf of script) {
       this.vram.set(buf.subarray(0, 64000));
       yield { k, frame: this.vram, dac: this.vga.dac };
       for (let i = this.timeline.ticks[k] || 0; i > 0; i--) this.tick();

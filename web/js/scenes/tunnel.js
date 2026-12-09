@@ -110,7 +110,7 @@ export function* tunnel(d) {
   const blurTable = new Uint8Array(0x4000);
   const ramp = 0xfc00;                                          // 0x19c484 = A + 0xfc00: 256 zeros, then 0,0,1,1,..63, then 63s
   for (let i = 0; i < 128; i++) A[ramp + 0x100 + i] = i >> 1;
-  for (let i = 1; i < 0x200; i++) A[ramp + 0x180 + i - 1] = 0x3f;
+  for (let i = 0; i < 0x200; i++) A[ramp + 0x180 + i] = 0x3f;
   vga.level = 0; vga.target = 0x4000; vga.speed = 13; d.frameTicks = 0;
   for (let i = 0; i < 3; i++) d.tick();                          // (timer ticks that fell inside the set-up in the captured run)
   const letters = lettersInit(d);
