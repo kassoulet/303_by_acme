@@ -7,6 +7,7 @@ import { Pak } from './data/pak.js';
 import { Rand, Vga } from './core.js';
 import { makeGrid } from './fx/grid.js';
 import { tunnel } from './scenes/tunnel.js';
+import { wipeout } from './scenes/wipeout.js';
 
 // The 64 KB buffers the demo works in (heap from 0x4010000): 0 shading table, 1 mixing table, 2-6 the scene buffers
 // (0x15b680..0x15b690), 8-21 a pool handed out by 0x110b2c. They are one contiguous array because some loops run past the end of a
@@ -30,7 +31,7 @@ export class Timeline {   // web/assets/timeline.json: ticks per frame and the s
 
 export class Demo {
   constructor(files, timeline) {
-    this.timeline = timeline;
+    this.timeline = timeline; this.files = files;   // the .lzw video files are read by the video scenes
     this.pak = new Pak(files['mustard.pak']);
     this.vga = new Vga(); this.heap = new Heap();
     this.rand = new Rand(1).skip(2336);              // rand() calls made while loading (noise for the contours of scene 3)
@@ -67,8 +68,8 @@ export class Demo {
     this.heap.free(); this.removeCallback(null); this.sceneTick = null;
   }
   *script() {
-    yield* tunnel(this);
-    this.between();
+    yield* tunnel(this); this.between();         // frames    0 -  978
+    yield* wipeout(this); this.between();        // frames  979 - 1302
   }
   // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
   // frame k-1): the shared state only; a scene's own variables are set up by the scene itself. Used by web/tools/scenetest.mjs.
