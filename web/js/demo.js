@@ -8,6 +8,7 @@ import { Rand, Vga } from './core.js';
 import { makeGrid } from './fx/grid.js';
 import { tunnel } from './scenes/tunnel.js';
 import { wipeout } from './scenes/wipeout.js';
+import { contours } from './scenes/contours.js';
 
 // The 64 KB buffers the demo works in (heap from 0x4010000): 0 shading table, 1 mixing table, 2-6 the scene buffers
 // (0x15b680..0x15b690), 8-21 a pool handed out by 0x110b2c. They are one contiguous array because some loops run past the end of a
@@ -70,6 +71,7 @@ export class Demo {
   *script() {
     yield* tunnel(this); this.between();         // frames    0 -  978
     yield* wipeout(this); this.between();        // frames  979 - 1302
+    yield* contours(this); this.between();       // frames 1303 - 1449
   }
   // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
   // frame k-1): the shared state only; a scene's own variables are set up by the scene itself. Used by web/tools/scenetest.mjs.
