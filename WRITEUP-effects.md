@@ -48,7 +48,7 @@ of the frames (`web/recompile/mt.json`). "Calls/frame" are averages over the sce
 | 3 | 0:56 - 1:07 | 1304 - 1450 | black and white zebra contours, "IT MINGS" | textured triangles 0x11ee85 (1794) |
 | 4 | 1:07 - 1:14 | 1451 - 1591 | sepia photo, a spiked metal blob, "statix code" | 0x11ee85 (1781), blur 0x11c91d, grain 0x11c789 |
 | 5 | 1:14 - 1:24 | 1592 - 1748 | the breakdancer video, lyrics ("on your joints", "screw the") | video 0x11b648 + 0x11b819, LZW 0x11ba78 |
-| 6 | 1:24 - 1:34 | 1749 - 1879 | grey line web on white, a blue figure | glow lines 0x12acf0 (6301), triangles into a texture 0x1221cc |
+| 6 | 1:24 - 1:34 | 1749 - 1879 | grey line web on white, flying words ("success", "valhalla", ...) | glow lines 0x12acf0 (6301) through a chase camera 0x127444, words through the saturating grid expander 0x11d256 |
 | 7 | 1:34 - 1:45 | 1880 - 2011 | pink rings around a star, "noise" | 0x1221cc (1780), shaded grid 0x11cddc, scaled sprites 0x11c5e3 |
 | 8 | 1:45 - 1:50 | 2012 - 2129 | kaleidoscope of colour fans | glow lines (491), table remap 0x11bf0f |
 | 9 | 1:50 - 2:11 | 2130 - 2424 | a chrome mask over the fans, then a hexagon-tiled tunnel | 3D engine 0x122be0..0x12902c, triangles 0x11e223 (1142) |
@@ -138,8 +138,8 @@ analysed further), with asm triangle fillers:
   and one add per pixel (asm section 7);
 * 0x11e223, 0x11f88b: other fillers of the same family, with the same "sum of outcodes" rejection test (asm section 10); 0x11f88b
   also clears spans to colour 0 with `rep stosw` (asm section 8);
-* 0x1221cc: the same filler for a 128-line target: scenes 6 and 7 draw triangles into a texture, which is then mapped onto the screen by
-  the grid expander *(the use, from the call pattern and the picture)*.
+* 0x1221cc: the same filler for a 128-line target: scene 7 draws the spiked blob into 128x128 pictures (0x11438c), shown as scaled sprites 0x11c5e3 along a tube
+  (the readable port, scenes/rings.js; the tube itself is the shaded grid expander 0x11cddc).
 
 The hexagon tunnel that runs through the second half (scenes 9-18) is drawn with the shaded grid expander (0x11cddc, a light value per
 grid point) under the 3D objects *(from the picture and the call pattern: 0x11cddc is called once per frame in those scenes)*.
