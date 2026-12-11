@@ -106,7 +106,7 @@ class Blob {
 
 // ---------- 0x1182e4: set-up (0x17), draw, clean-up (0x48)
 function blobInit(d, st) {
-  const S = { t: 0 };                                                 // 0x19c474: the scene clock (+3 per tick)
+  const S = {}; d.blobClock = 0;                                               // 0x19c474: the scene clock (+3 per tick)
   S.pic1 = d.allocLow(); S.stripes = d.allocLow(); S.pic2 = d.allocLow();   // [0x197e3c], [0x197e40], [0x197e44]
   const f = d.pak.open('blobby.raw');
   d.vga.pal.set(f.read(768)); S.pic1.set(f.read(65536)); S.pic2.set(f.read(65536));
@@ -131,7 +131,7 @@ function blobDone(d, S) {
 }
 
 function blobDraw(d, st, S, dst) {
-  const t = S.t;
+  const t = d.blobClock;
   // the tunnel (as scene 1, with the texture scale 4.0)
   const rot = rotation(idiv(t, 2), idiv(t, 7));
   const scroll = 15 * t + (SIN[(idiv(t, 3) + 0x53e) & 1023] >> 2);
@@ -157,7 +157,7 @@ function blobDraw(d, st, S, dst) {
 
 // 0x1181c4, timer callback
 function blobTick(d, st, S) {
-  S.t += 3;
+  d.blobClock += 3;
   if (st.lastPos === d.pos) return;
   st.lastPos = d.pos;
   if (!(st.lastPos & 3)) shuffleJitter(d);
