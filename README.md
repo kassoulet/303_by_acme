@@ -23,9 +23,9 @@ PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown
 | 1303-1449 | 3, spiked blob, sung words | `scenes/contours.js` | chained |
 | 1450-1590 | 4, photo + blob | `scenes/photo.js` | chained |
 | 1591-1747 | 5, breakdancer video | `scenes/breakdance.js` | chained |
-| 1748-1878 | 6, line web + flying words | `scenes/web.js` | chained: `node web/tools/porttest.mjs 0 1878` -> 1879 exact, 0 differing (pixels + DAC) |
-| 1879-2010 | 7, rings | - | not ported |
-| 2011-3976 | 8-18 (0x12e8e4, 3D engine) | `scenes/heaven.js` (partial) | standalone, frames 2011-2129 only (sub-scenes 1-2): 119/119 exact; from 2130 (3D engine) not ported |
+| 1748-1878 | 6, line web + flying words | `scenes/web.js` | chained |
+| 1879-2010 | 7, blob pictures as sprites down a tube | `scenes/rings.js` | chained |
+| 2011-3976 | 8-18 (0x12e8e4, 3D engine) | `scenes/heaven.js` (partial) | chained up to 2129 (sub-scenes 1-2): `node web/tools/porttest.mjs` -> frames 0..2129 2130 exact, 0 differing (pixels + DAC), then stops (not ported past 2129: 3D engine) |
 | 3977-4282 | 19, office video | `scenes/office.js` | standalone only: 306/306 exact |
 | 4283-5207 | 20, icon wall, TB-303 | `scenes/finale.js` | standalone only: 925/925 exact |
 

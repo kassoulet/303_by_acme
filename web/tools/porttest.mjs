@@ -10,11 +10,13 @@ const tl = new Timeline(JSON.parse(fs.readFileSync(ROOT + 'web/assets/timeline.j
 const from = +(process.argv[2] || 0), to = +(process.argv[3] || 1e9);
 const gfd = fs.openSync(GOLD + '/frames.bin', 'r'), gb = Buffer.alloc(64000), pals = fs.readFileSync(PALS);
 let ok = 0, bad = 0, shown = 0; const t0 = Date.now(); let last = -1;
-for (const { k, frame, dac } of new Demo(files, tl).frames()) {
+let err = null;
+try { for (const { k, frame, dac } of new Demo(files, tl).frames()) {
   last = k; if (k > to) break; if (k < from) continue;
   fs.readSync(gfd, gb, 0, 64000, k * 64000);
   let dp = 0; for (let i = 0; i < 64000; i++) if (frame[i] !== gb[i]) dp++;
   let dc = 0; if (k > 0) for (let i = 0; i < 768; i++) if (dac[i] !== pals[k * 768 + i]) dc++;
   if (dp || dc) { bad++; if (shown++ < 8) console.log('frame', k, 'pixels differ', dp, 'palette entries differ', dc); } else ok++;
-}
+} } catch (e) { err = e; }   // a scene not ported yet throws: report what ran before it
+if (err) console.log('stopped after frame', last, ':', err.message);
 console.log('frames', from, '..', last, 'exact', ok, 'differing', bad, (Date.now() - t0) / Math.max(1, ok + bad), 'ms/frame');
