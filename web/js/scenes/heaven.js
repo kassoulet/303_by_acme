@@ -1,13 +1,17 @@
 // Scene "heaven" (script 0x1319c0..0x1319ca, one C function 0x12e8e4, frames 2011..3976): about sixteen sub-scenes in one routine,
-// each a loop that ends on a song position. Ported so far: the set-up and the first two sub-scenes
-// (frames 2011..2129, bit-exact); the generator throws when sub-scene 3 (0x12ee05, the 3D engine) would start.
+// each a loop that ends on a song position. Ported so far: the set-up and sub-scenes 1-3 (frames 2011..2293, bit-exact); the
+// generator throws when sub-scene 4 (0x12ef72) would start.
 //   sub-scene 1 (2011..2047, until song position 0x840): the string-art tunnel of scene 2 (0x12bdb4) drawn as glow counts into the
 //   back buffer, lighting a texture (tex3d.raw, 6th picture) warped by three wandering "gravity wells" (0x129ae8) in the work screen.
 //   sub-scene 2 (2048..2129, until 0x878): scene 2's zooming line fans (0x12b110) darkening the same warped texture (0x11c503).
+//   sub-scene 3 (2130..2293, until [0x19b840] + 0xc0): a rotating chrome mesh (faceo.dat, environment map phong1.raw) whose planar
+//   texture is the warped screen split in two 256-wide halves (0x123540, fx/engine3d.js + fx/fillers.js), drawn into the back buffer.
 // Globals shared with scene 2 (fans clock, tunnel depth, flash callback's last position) live in d.wipeout (wipeoutState).
 import { f32, trunc, toInt, idiv } from '../core.js';
 import { gridExpand, GRID_W, GRID_H } from '../fx/grid.js';
 import { Fans, StringArt, wipeoutState } from './wipeout.js';
+import { Mesh, rotation, splitHalves } from '../fx/engine3d.js';
+import { phongTriangle } from '../fx/fillers.js';
 
 export function heavenState(d) {
   return d.heaven ??= {
@@ -15,6 +19,8 @@ export function heavenState(d) {
     shownPal: 0,         // 0x157d74: which palette/shading pair is installed (0x12e684 installs [0x2499e8]'s when it changes)
     wantPal: 0,          // 0x2499e8: which one the sub-scenes ask for (0 = 3d, else wire)
     toggle: 0,           // 0x2499fc: flipped every 32 song steps by 0x12e534 while below 2
+    spin: 200,           // 0x157d78: sub-scene 3's clock, +2 per tick (0x123384); 200 = the program's initial value
+    light: new Float32Array([0.1, -0.2, 1]),   // 0x157d68: the 3D engine's light direction (initial values), normalised in place every frame
   };
 }
 
@@ -133,9 +139,13 @@ export function* heaven(d) {
   for (let i = 0; i < 6; i++) pics.push(d.allocLow());                             // 0x1c1d1c..0x1c1d30
   { const f = d.pak.open('tex3d.raw'); vga.pal.set(f.read(0x300)); for (const p of pics) p.set(f.read(0x10000)); }
   particles(d);                                                                    // 0x1268bc
-  // 0x127670(0x17), 0x128100(0x17), 0x123540(0x17): set-ups of later sub-scenes, NOT PORTED (no random draws, no palette change
-  // seen in the frames below; 0x128100 takes one more low buffer, kept so the slots stay where the original has them)
+  // 0x127670(0x17), 0x128100(0x17): set-ups of later sub-scenes, NOT PORTED (no random draws, no palette change seen in the frames
+  // below; 0x128100 takes one more low buffer, kept so the slots stay where the original has them)
   d.allocLow();                                                                    // 0x128100's 0x110ab4
+  // 0x123540(0x17) = 0x12338c: sub-scene 3's object: two 256 x 200 texture halves, the environment map, the mesh
+  const leftHalf = d.allocLow(), rightHalf = d.allocLow(), phong = d.allocLow();  // 0x1a12fc, 0x1a1300, 0x1a1304
+  phong.set(d.pak.open('phong1.raw').read(0x10000));
+  const mesh = new Mesh(d.pak.open('faceo.dat'), leftHalf, rightHalf);
   const warp = new Warp(d, pics[5]);                                               // 0x129ae8(0x17), texture [0x1c1d30]
   heap.slot(0).set(d.pak.open('3d.fad').read(0x4000));
   heap.slot(1).set(d.pak.open('3d.gst').read(0x10000));                           // 0x110824
@@ -176,5 +186,29 @@ export function* heaven(d) {
     yield d.work; flips++;
   } while (d.pos < 0x878);
   fans.done(d);                                                                    // 0x12b110(0x48)
-  throw new Error(`0x12e8e4: not ported past frame ${2010 + flips} (sub-scene 3, 0x12ee0f.., not ported)`);
+
+  // ---- sub-scene 3 (0x12ee0f, frames 2130..2293, bit-exact): a chrome object textured with the warp (3D engine 0x123540,
+  // fx/engine3d.js; filler 0x11e223, fx/fillers.js), drawn over whatever the back buffer holds (it is never cleared here).
+  vga.invert = 1; d.b840 = (d.pos + 0x20) & ~0x3f; vga.level = 0x8000; vga.speed = 100;
+  // 0x11e223: environment-lit textured triangle (fx/fillers.js); texture = the face's half of the warp, env = phong1.raw, shade = slot 0
+  const fill = (tri, dst, tex) => phongTriangle(tri, dst, heap.mem, tex.byteOffset, phong.byteOffset, heap.slot(0));
+  const spin = () => { st.spin += 2; };                                           // 0x123384: [0x157d78] += 2
+  d.addCallback(spin);                                                             // 0x123540(0x2b)
+  do {
+    warp.draw(d.work);
+    // 0x123540(back)
+    splitHalves(d.work, leftHalf, rightHalf);                                      // 0x11c3c4
+    const t = st.spin;
+    const b = f32(Math.sin(t * 0.011627906976744186) * 0.3);                       // 0x150931, 0x150939
+    const a = f32(Math.cos(t * 0.006944444444444445 + 54) * 0.2);                  // 0x150941, 0x150949, 0x150951
+    mesh.rot = rotation(a, b);                                                     // 0x114760 -> 0x1a12d4
+    mesh.dist = f32(Math.sin(t * 0.005 + 1) * 150 + 50);                           // 0x150959, 0x150961, 0x150969
+    if (!(0 <= mesh.dist)) mesh.dist = 0;
+    if (mesh.transform()) {                                                        // 0x122be0
+      mesh.shade(st.light);                                                        // 0x122e14
+      mesh.draw(d.back, fill);                                                    // 0x123170
+    }
+    yield d.back; flips++;
+  } while (d.pos < d.b840 + 0xc0);
+  throw new Error(`0x12e8e4: not ported past frame ${2010 + flips} (sub-scene 4, 0x12ef72.., not ported)`);
 }

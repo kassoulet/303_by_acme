@@ -5,5 +5,6 @@ import wipeout from './wipeout.mjs';
 export default (d, rd) => {
   wipeout(d, rd);
   const i32 = a => { const b = rd(a, 4); return b[0] | b[1] << 8 | b[2] << 16 | b[3] << 24; };
-  d.heaven = { scalePos: i32(0x1580a0), shownPal: i32(0x157d74), wantPal: i32(0x2499e8), toggle: i32(0x2499fc) };
+  d.heaven = { scalePos: i32(0x1580a0), shownPal: i32(0x157d74), wantPal: i32(0x2499e8), toggle: i32(0x2499fc), spin: i32(0x157d78),
+    light: new Float32Array(rd(0x157d68, 12).slice().buffer) };
 };
