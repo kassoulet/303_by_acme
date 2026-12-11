@@ -22,8 +22,8 @@ PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown
 | 979-1302 | 2, line fans, rings, string art, inset | `scenes/wipeout.js` | chained |
 | 1303-1449 | 3, spiked blob, sung words | `scenes/contours.js` | chained |
 | 1450-1590 | 4, photo + blob | `scenes/photo.js` | chained |
-| 1591-1747 | 5, breakdancer video | `scenes/breakdance.js` | chained: `node web/tools/porttest.mjs 0 1747` -> 1748 exact, 0 differing (pixels + DAC) |
-| 1748-1878 | 6, line web | - | not ported |
+| 1591-1747 | 5, breakdancer video | `scenes/breakdance.js` | chained |
+| 1748-1878 | 6, line web + flying words | `scenes/web.js` | chained: `node web/tools/porttest.mjs 0 1878` -> 1879 exact, 0 differing (pixels + DAC) |
 | 1879-2010 | 7, rings | - | not ported |
 | 2011-3976 | 8-18 (0x12e8e4, 3D engine) | - | not ported |
 | 3977-4282 | 19, office video | `scenes/office.js` | standalone only: 306/306 exact |
