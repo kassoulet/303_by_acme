@@ -17,13 +17,12 @@
 // tick 0x128a10 stay installed at the exit, as in the original. Status: frames 3203..3547 bit-exact (scenetest from the MID dump).
 import { f32, f32bits, trunc, toInt } from '../core.js';
 import { gridExpandShaded, GRID_W, GRID_H } from '../fx/grid.js';
-import { axisRotation } from '../fx/axisRotation.js';
-import { mul3 } from '../fx/camera.js';
+import { cameraUpdate } from '../fx/camera.js';
 import { wireTriangle } from '../fx/wireTriangle.js';
 import { drawPlasmaBall } from '../fx/plasmaBall.js';
 import { drawFlare } from '../fx/flare.js';
 import { BallInside } from '../fx/ballInside.js';
-import { heavenState } from './heaven.js';
+import { heavenState, cameraHomeAround, planeGrid } from './heaven.js';   // 0x127804, 0x127014
 
 export function* heaven3(d, st = heavenState(d)) {
   const { vga, heap } = d, cam = d.camera, mem = heap.mem;
@@ -66,7 +65,7 @@ export function* heaven3(d, st = heavenState(d)) {
   };
   do {
     cameraHomeAround(cam, cam.clock, 230, st.base);                      // 0x127804(230.0)
-    chaseCamera(cam, 3);                                                 // 0x127444(3)
+    cameraUpdate(cam, 3);                                                 // 0x127444(3)
     ground();
     balls.move(st.spin, st.base);                                        // 0x126c14(back)
     balls.build(cam);
@@ -92,7 +91,7 @@ export function* heaven3(d, st = heavenState(d)) {
   // ---- frames 3312..3357 (0x12fd3c): the flare comes up
   do {
     cameraHomeAround(cam, cam.clock, 300, st.base);                      // 0x127804(300.0)
-    chaseCamera(cam, 3);                                                 // 0x127444(3)
+    cameraUpdate(cam, 3);                                                 // 0x127444(3)
     ground();
     drawPlasmaBall(d, st, d.back);                                       // 0x128100(back)
     drawFlare(d, st, d.back);                                            // 0x128330(back)
@@ -139,7 +138,7 @@ export function* heaven3(d, st = heavenState(d)) {
   // ---- frames 3358..3547 (0x12fe96)
   do {
     cameraHomeTunnel(cam, cam.clock, st.base);                           // 0x1276f8
-    chaseCamera(cam, 1);                                                 // 0x127444(1)
+    cameraUpdate(cam, 1);                                                 // 0x127444(1)
     ground();
     drawPlasmaBall(d, st, d.back);                                       // 0x128100(back)
     drawFlare(d, st, d.back);                                            // 0x128330(back)
@@ -147,18 +146,6 @@ export function* heaven3(d, st = heavenState(d)) {
     yield d.back;
   } while (!fly.end);
   // (0x12ffbb: the loop exit; 0x12ffcb onward is the next sub-scene's)
-}
-
-// ---------- 0x127804(radius): where the camera's spring pulls the eye, three sines of the camera clock around the base point
-// (the same as scenes/heaven.js's copy, which is not exported)
-function cameraHomeAround(cam, clock, radius, base) {
-  const sA = Math.sin(clock * 0.0005000000237487257 + 64);              // 0x150b1f, 0x150b23
-  const B = clock * 0.0009090909090909091, C = clock * 0.0014285714285714286 + 34;   // 0x150b07, 0x150b0f, 0x150b17
-  const sB = Math.sin(B), sC = Math.sin(C), cB = Math.cos(B), cC = Math.cos(C);
-  const h = sA * (radius * 0.1666666716337204) + radius;                // 0x150b27
-  cam.home[2] = f32(h * cC + base[2]);
-  cam.home[0] = f32(cB * (sC * h) + base[0]);
-  cam.home[1] = f32(sB * (sC * h) + base[1]);
 }
 
 // ---------- 0x1276f8: the tunnel flight's home point (x and y only): a circle of radius (50 sin(a) + 290) sin(3 c / 700 + 34)
@@ -172,56 +159,4 @@ function cameraHomeTunnel(cam, clock, base) {
   cam.home[0] = f32(Math.cos(X) * W + base[0]);
 }
 
-// ---------- 0x127444(flags): the chase camera (fx/camera.js cameraUpdate, with the exact 0x12721c of fx/axisRotation.js)
-const R1 = new Float32Array(9), R2 = new Float32Array(9), T = new Float32Array(9);
-function chaseCamera(cam, flags) {
-  const m = cam.matrix, e = cam.eye, t = cam.target;
-  while (cam.pending) {
-    const dxd = t[0] - e[0], dyd = t[1] - e[1], dzd = t[2] - e[2];
-    const dx = f32(dxd), dy = f32(dyd), dz = f32(dzd);
-    const len = Math.sqrt(dxd * dx + dyd * dy + dzd * dz);
-    cam.pending--;
-    if (len > 0.01) {
-      const sc = f32(cam.turn / f32(len));                               // [0x157d80]
-      const ux = dx * sc, uy = dy * sc, uz = dz * sc;
-      const ux32 = f32(ux), uy32 = f32(uy), uz32 = f32(uz);
-      let ax = f32(uy * m[8] - uz32 * m[7]), ay = f32(uz * m[6] - ux32 * m[8]), az = f32(ux * m[7] - uy32 * m[6]);
-      if (!(flags & 1)) ax = ay = az = 0;
-      axisRotation(R1, ax, ay, az);
-      mul3(T, m, R1);
-      if (cam.roll === 0) m.set(T);
-      else { axisRotation(R2, 0, 0, cam.roll); mul3(m, R2, T); }
-    }
-    const n = flags & 2 ? 3 : 2;
-    for (let i = 0; i < n; i++) {
-      const v = (cam.home[i] - e[i]) * 0.002 + cam.vel[i] * cam.damping;   // 0x150a7b, [0x157d7c]
-      cam.vel[i] = v;
-      e[i] = f32(v + e[i]);
-    }
-  }
-}
 
-// ---------- 0x127014(depth, height): the plane into the grid (the same as scenes/heaven.js's copy, which is not exported)
-function planeGrid(g, m, eye, depth, height) {
-  let rx = f32(depth * m[6] - m[0] * 20.5 - m[3] * 13);                 // 0x150a5b (double 20.5), 0x150a63 (13.0)
-  let ry = f32(depth * m[7] - m[1] * 20.5 - m[4] * 13);
-  let rz = f32(depth * m[8] - m[2] * 20.5 - m[5] * 13);
-  for (let row = 0, p = 0; row < GRID_H; row++) {
-    for (let col = 0; col < GRID_W; col++, p++) {
-      let t = ry === 0 ? f32(1e24) : f32((height - eye[1]) / ry);       // ry = +-0: 0x6753c21c
-      if (0 > t) t = f32((-height - eye[1]) / ry);
-      const w0 = 307200 / t;                                            // 0x150a6f
-      const x = t * rx + eye[0], z = t * rz + eye[2];
-      g.u[p] = toInt(trunc(z * 128));
-      let w = toInt(trunc(w0));
-      if (w < 0x100) w = 0x100;
-      if (w > 0x2000) w = 0x2000;
-      g.v[p] = toInt(trunc(x * 128));
-      g.w[p] = w;
-      rx = f32(rx + m[0]); ry = f32(ry + m[1]); rz = f32(rz + m[2]);
-    }
-    rx = f32((m[3] - m[0] * 41) + rx);                                  // 0x150a67
-    ry = f32((m[4] - m[1] * 41) + ry);
-    rz = f32((m[5] - m[2] * 41) + rz);
-  }
-}

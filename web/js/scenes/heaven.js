@@ -1,6 +1,6 @@
 // Scene "heaven" (script 0x1319c0..0x1319ca, one C function 0x12e8e4, frames 2011..3976): about sixteen sub-scenes in one routine,
-// each a loop that ends on a song position. Ported here: the set-up and sub-scenes 1-5 (frames 2011..2820, bit-exact); the generator
-// throws at the exit of sub-scene 5's loop (the spiral from 2821 on is scenes/heaven2.js).
+// each a loop that ends on a song position. Ported here: the set-up and sub-scenes 1-5 (frames 2011..2820, bit-exact); then
+// scenes/heaven2.js (2821..3202) and scenes/heaven3.js (3203..3547); the generator throws after frame 3547 (scenes/heaven4.js next).
 //   sub-scene 1 (2011..2047, until song position 0x840): the string-art tunnel of scene 2 (0x12bdb4) drawn as glow counts into the
 //   back buffer, lighting a texture (tex3d.raw, 6th picture) warped by three wandering "gravity wells" (0x129ae8) in the work screen.
 //   sub-scene 2 (2048..2129, until 0x878): scene 2's zooming line fans (0x12b110) darkening the same warped texture (0x11c503).
@@ -23,6 +23,7 @@ import { glowLine } from '../fx/glow.js';
 import { Metaballs } from '../fx/metaballs.js';
 import { demoCamera, cameraUpdate } from '../fx/camera.js';
 import { heaven2 } from './heaven2.js';
+import { heaven3 } from './heaven3.js';
 
 export function heavenState(d) {
   return d.heaven ??= {
@@ -111,7 +112,7 @@ function cameraHome(cam, clock, radius) {
 }
 
 // ---------- 0x127804(radius): sub-scene 5's version: the same three sines, around the base point [0x1c1d34..3c] (st.base)
-function cameraHomeAround(cam, clock, radius, base) {
+export function cameraHomeAround(cam, clock, radius, base) {
   const sA = Math.sin(clock * 0.0005000000237487257 + 64);              // 0x150b1f, 0x150b23
   const B = clock * 0.0009090909090909091, C = clock * 0.0014285714285714286 + 34;   // 0x150b07, 0x150b0f, 0x150b17
   const sB = Math.sin(B), sC = Math.sin(C), cB = Math.cos(B), cC = Math.cos(C);
@@ -125,7 +126,7 @@ function cameraHomeAround(cam, clock, radius, base) {
 // view ray (depth along the forward row, -20.5 columns and -13 rows of the camera's x/y rows, stepped by one row per point),
 // cut by the plane y = +height (or y = -height when that one is behind); u, v = 128 * the hit's z and x, w = 307200 / t in
 // [0x100, 0x2000]. Float32 where the asm stores (the ray and t), x87 doubles in between.
-function planeGrid(g, m, eye, depth, height) {
+export function planeGrid(g, m, eye, depth, height) {
   let rx = f32(depth * m[6] - m[0] * 20.5 - m[3] * 13);                 // 0x150a5b (double 20.5), 0x150a63 (13.0)
   let ry = f32(depth * m[7] - m[1] * 20.5 - m[4] * 13);
   let rz = f32(depth * m[8] - m[2] * 20.5 - m[5] * 13);
@@ -210,17 +211,19 @@ export function* heaven(d) {
   // 0x123540(0x17) = 0x12338c: sub-scene 3's object: two 256 x 200 texture halves, the environment map, the mesh
   const leftHalf = d.allocLow(), rightHalf = d.allocLow(), phong = d.allocLow();  // 0x1a12fc, 0x1a1300, 0x1a1304
   phong.set(d.pak.open('phong1.raw').read(0x10000));
+  st.pics = pics; st.wireTex = wireTex; st.pal3d = pal3d; st.palWire = palWire;   // (read by scenes/heaven3.js)
+  st.wireFad = wireFad; st.threeDFad = threeDFad; st.meshBuffers = [leftHalf, rightHalf, phong];
   const mesh = new Mesh(d.pak.open('faceo.dat'), leftHalf, rightHalf);
   // the engine's camera (0x1a0120 matrix, 0x1a018c eye) is the same memory sub-scene 4's chase camera (0x127444) moves: share it
   st.cam.matrix.set(mesh.cam); st.cam.eye.set(mesh.camPos);
   mesh.cam = st.cam.matrix; mesh.camPos = st.cam.eye;
-  const warp = new Warp(d, pics[5]);                                               // 0x129ae8(0x17), texture [0x1c1d30]
+  const warp = st.warp = new Warp(d, pics[5]);                                           // 0x129ae8(0x17), texture [0x1c1d30]
   heap.slot(0).set(d.pak.open('3d.fad').read(0x4000));
   heap.slot(1).set(d.pak.open('3d.gst').read(0x10000));                           // 0x110824
   pal3d.set(vga.pal);
   threeDFad.set(heap.slot(0));
   // 0x12e684: installs the palette + shading table the sub-scenes ask for, with a flash from white
-  const install = () => {
+  const install = st.install = () => {
     if (st.wantPal === st.shownPal) return;
     st.shownPal = st.wantPal;
     vga.level = 0x8000; vga.target = 0x4000; vga.speed = 1000;
@@ -271,7 +274,7 @@ export function* heaven(d) {
     glowLine(d.back, C.x, C.y, B.x, B.y);
     glowLine(d.back, A.x, A.y, C.x, C.y);
   };
-  const spin = () => { st.spin += 2; };                                           // 0x123384: [0x157d78] += 2
+  const spin = st.spinTick = () => { st.spin += 2; };                             // 0x123384: [0x157d78] += 2
   d.addCallback(spin);                                                             // 0x123540(0x2b)
   do {
     warp.draw(d.work);
@@ -368,5 +371,6 @@ export function* heaven(d) {
   } while (d.pos < d.b840 + 0x140);
   // 0x12f66d..0x12fb18: the spirals and the photo of vic (frames 2821-3202)
   yield* heaven2(d, st);
-  throw new Error('0x12e8e4: not ported past frame 3202 (0x12fad0.., scenes/heaven3.js)');
+  yield* heaven3(d, st);
+  throw new Error('0x12e8e4: not ported past frame 3547 (0x12ffcb.., scenes/heaven4.js)');
 }
