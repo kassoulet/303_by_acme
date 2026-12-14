@@ -7,13 +7,14 @@ import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { Demo, Timeline } from '../js/demo.js';
 const ROOT = new URL('../../', import.meta.url).pathname, GOLD = process.env.GOLD || '/tmp/acme303-agent/gold', PALS = process.env.PALS || '/tmp/acme303-agent/pals.bin';
-const STATE = process.env.STATE || '/tmp/acme303-agent/state';
+const STATE = process.env.STATE || '/tmp/acme303-agent/state', MID = !!process.env.MID;   // MID=1: start from a mid-scene dump mK0.bin
 const [mod, exp, K0s, K1s] = process.argv.slice(2), K0 = +K0s, K1 = K1s === undefined ? 1e9 : +K1s;
-if (!fs.existsSync(`${STATE}/${K0}.bin`)) execFileSync('node', [ROOT + 're/oracle/scenestate.mjs', String(K0), STATE], { stdio: 'inherit' });
+const DUMP = `${STATE}/${MID ? 'm' : ''}${K0}.bin`;
+if (!fs.existsSync(DUMP)) execFileSync('node', [ROOT + 're/oracle/scenestate.mjs', String(K0), STATE], { stdio: 'inherit', env: { ...process.env } });
 const files = { 'mustard.pak': fs.readFileSync(ROOT + 'MUSTARD.PAK') };
 for (const n of ['harl.lzw', 'vs.lzw', 'alex.lzw', 'paranoid.lzw']) files[n] = fs.readFileSync(ROOT + n.toUpperCase());
 const d = new Demo(files, new Timeline(JSON.parse(fs.readFileSync(ROOT + 'web/assets/timeline.json'))));
-const dump = fs.readFileSync(`${STATE}/${K0}.bin`); d.restore(dump);
+const dump = fs.readFileSync(DUMP); d.restore(dump);
 // optional per-scene extra state (globals a scene inherits from earlier ones, not yet in Demo.restore): web/tools/restore/EXPORT.mjs
 // default-exports (d, rd) => {...}, rd(addr, n) = bytes of guest memory 0x100000..0x300000 / 0x4000000..0x4200000 at the scene start
 const extra = new URL(`./restore/${exp}.mjs`, import.meta.url).pathname;
