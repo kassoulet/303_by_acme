@@ -19,7 +19,7 @@ const PICKS = new Int8Array([0, 0, 1, 1, -1, -1, 2, -2, 6, -4, 2, 1, 4, -1, -6, 
 
 // 0x152f20: the credit pictures' records {x, y, column in credits.raw, width}, 32 rows each; 0x115734(n) uses n, n + 3
 const CREDITS = [[8, 8, 265, 91], [8, 158, 356, 44], [8, 8, 400, 106], [40, 35, 0, 73], [120, 160, 73, 96], [210, 155, 169, 96]];
-const PHOTOS = ['alex.raw'];   // 0x152f80 (only entry 0 used by this scene)
+const PHOTOS = ['alex.raw', 'vic.raw', 'jo.raw'];   // 0x152f80 (pointers to the names; scene 4 uses entry 0, the 3D block entry 1)
 // 0x152f8c: per variant {morph amount, morph base, x, y, z}
 const PLACES = [[1, 1, 140, 100, 900], [-1, f32(0.6), -240, -90, 1300], [f32(0.2), f32(1.1), -150, 180, 1100]];
 
@@ -134,10 +134,12 @@ function photoTick(d, st) {
   if (base + 0x78 < pos && !(pos & 1)) { d.vga.speed = 0x708; d.vga.level = 0x8000; }   // flashes to white near the end
 }
 
+// variant 0 = scene 4 (the script adds the flash callback 0x12e798 right before the call: done here), 1 = the 3D block's photo
+// of vic (frames 2932..3076, called from 0x12f8b2 with every callback removed: no flash)
 export function* photo(d, variant = 0) {
   const v = d.vga, ws = wipeoutState(d), st = photoState(d);
   jitterBytes(d);
-  d.addCallback(() => {                                              // 0x12e798 (as in scenes 2 and 3): on new song steps
+  if (variant === 0) d.addCallback(() => {                                              // 0x12e798 (as in scenes 2 and 3): on new song steps
     const pos = d.pos;
     if (ws.flashPos === pos) return;
     ws.flashPos = pos;
