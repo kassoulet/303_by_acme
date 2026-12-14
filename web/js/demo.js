@@ -32,6 +32,10 @@ export class Timeline {   // web/assets/timeline.json: ticks per frame and the s
     const pos = []; for (const [v, c] of j.pos) for (let i = 0; i < c; i++) pos.push(v);
     this.pos = Int32Array.from(pos);
   }
+  // timer ticks after flip k. The capture ends at flip 5207 while the last scene is still fading out (it runs until the fade level
+  // reaches 0): past the capture the port uses a synthetic 3 ticks per frame (the mean over flips 5000-5206 is 2.98). Not verifiable.
+  static SYNTHETIC_TICKS = 3;
+  ticksAfter(k) { return k < this.n ? this.ticks[k] : Timeline.SYNTHETIC_TICKS; }
   posAt(n) { return n < 0 ? this.pos0 : this.pos[Math.min(n, this.pos.length - 1)]; }   // song position (2 * (order * 64 + row) - 2) at tick n
 }
 
@@ -107,7 +111,7 @@ export class Demo {
     for (const buf of script) {
       this.vram.set(buf.subarray(0, 64000));
       yield { k, frame: this.vram, dac: this.vga.dac };
-      for (let i = this.timeline.ticks[k] || 0; i > 0; i--) this.tick();
+      for (let i = this.timeline.ticksAfter(k); i > 0; i--) this.tick();
       k++;
     }
   }
