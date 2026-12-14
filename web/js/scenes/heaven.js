@@ -1,6 +1,6 @@
 // Scene "heaven" (script 0x1319c0..0x1319ca, one C function 0x12e8e4, frames 2011..3976): about sixteen sub-scenes in one routine,
 // each a loop that ends on a song position. Ported here: the set-up and sub-scenes 1-5 (frames 2011..2820, bit-exact); then
-// scenes/heaven2.js (2821..3202) and scenes/heaven3.js (3203..3547); the generator throws after frame 3547 (scenes/heaven4.js next).
+// scenes/heaven2.js (2821..3202), scenes/heaven3.js (3203..3547) and scenes/heaven4.js (3548..3976, with the block's clean-up).
 //   sub-scene 1 (2011..2047, until song position 0x840): the string-art tunnel of scene 2 (0x12bdb4) drawn as glow counts into the
 //   back buffer, lighting a texture (tex3d.raw, 6th picture) warped by three wandering "gravity wells" (0x129ae8) in the work screen.
 //   sub-scene 2 (2048..2129, until 0x878): scene 2's zooming line fans (0x12b110) darkening the same warped texture (0x11c503).
@@ -23,6 +23,7 @@ import { glowLine } from '../fx/glow.js';
 import { Metaballs } from '../fx/metaballs.js';
 import { demoCamera, cameraUpdate } from '../fx/camera.js';
 import { heaven2 } from './heaven2.js';
+import { heaven4 } from './heaven4.js';
 import { heaven3 } from './heaven3.js';
 
 export function heavenState(d) {
@@ -372,5 +373,6 @@ export function* heaven(d) {
   // 0x12f66d..0x12fb18: the spirals and the photo of vic (frames 2821-3202)
   yield* heaven2(d, st);
   yield* heaven3(d, st);
-  throw new Error('0x12e8e4: not ported past frame 3547 (0x12ffcb.., scenes/heaven4.js)');
+  // 0x12ffcb..: the face video with inset, the face on a quad, the falling squares in the grey tunnel, then the block's clean-up
+  yield* heaven4(d, st);
 }
