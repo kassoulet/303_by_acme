@@ -9,7 +9,7 @@
 // of the shading table written by the script itself, and flips the back buffer.
 import { f32, trunc } from '../core.js';
 import { glowLine } from '../fx/glow.js';
-import { cameraState, cameraUpdate } from '../fx/camera.js';
+import { demoCamera, cameraUpdate } from '../fx/camera.js';
 import { buildOutlineFont, setWord, planeGrid, gridAddSaturate } from '../fx/flyingWords.js';
 
 const WORDS = ['success', 'valhalla', 'oasis', 'jello', 'analogue', 'sparc'];   // 0x158060
@@ -51,7 +51,8 @@ export function webSetup(d) {
     const rg = Math.max(4 * c - 8 * r, 0), b = Math.max(r > 4 ? 4 * c - (8 * r - 32) : 4 * c, 0);
     pal[p] = pal[p + 1] = rg; pal[p + 2] = b;
   }
-  st.cam = cameraState();                                       // [0x1c1d64] = 0, 0x114760(0, 0): the identity matrix
+  st.cam = demoCamera(d);                                       // the shared camera (fx/camera.js; the 3D block 0x12e8e4 inherits it)
+  st.cam.pending = 0; st.cam.matrix.set([1, 0, 0, 0, 1, 0, 0, 0, 1]);   // [0x1c1d64] = 0, 0x114760(0, 0): the identity matrix
   st.dist = 0; st.speed = -4;                                   // [0x248f84], [0x248f88] (float)
   st.lastPos = d.webLastPos ?? -1;                              // [0x157d9c]
   // 0x12c360, every tick: on every 32nd song step, if no fade is running, flash to the negative and fade back; fly forward

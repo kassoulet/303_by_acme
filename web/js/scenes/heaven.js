@@ -1,17 +1,28 @@
 // Scene "heaven" (script 0x1319c0..0x1319ca, one C function 0x12e8e4, frames 2011..3976): about sixteen sub-scenes in one routine,
-// each a loop that ends on a song position. Ported so far: the set-up and sub-scenes 1-3 (frames 2011..2293, bit-exact); the
-// generator throws when sub-scene 4 (0x12ef72) would start.
+// each a loop that ends on a song position. Ported here: the set-up and sub-scenes 1-5 (frames 2011..2820, bit-exact); the generator
+// throws at the exit of sub-scene 5's loop (the spiral from 2821 on is scenes/heaven2.js).
 //   sub-scene 1 (2011..2047, until song position 0x840): the string-art tunnel of scene 2 (0x12bdb4) drawn as glow counts into the
 //   back buffer, lighting a texture (tex3d.raw, 6th picture) warped by three wandering "gravity wells" (0x129ae8) in the work screen.
 //   sub-scene 2 (2048..2129, until 0x878): scene 2's zooming line fans (0x12b110) darkening the same warped texture (0x11c503).
 //   sub-scene 3 (2130..2293, until [0x19b840] + 0xc0): a rotating chrome mesh (faceo.dat, environment map phong1.raw) whose planar
 //   texture is the warped screen split in two 256-wide halves (0x123540, fx/engine3d.js + fx/fillers.js), drawn into the back buffer.
+//   sub-scene 4 (2294..2424, until [0x19b840] + 0xc0): a chase camera (0x127444) flies over a plane cast into the grid (0x127014)
+//   and drawn with the shaded expander 0x11cddc (texture tex3d #2, or wire.raw in the wire palette), the chrome mesh of sub-scene 3
+//   on top (in the wire palette as hidden-line wireframe, 0x123118); once the wire palette is on (past [0x19b840] + 0x60), the frame
+//   is bd2.raw's picture lit by the back buffer.
+//   sub-scene 5 (2425..2820): up to four metaballs (fx/metaballs.js) over the same plane, the camera circling them; first with the
+//   mesh (until [0x19b840] + 0x30), then alone, switching to the wire palette and bd2.raw's third picture (until + 0x140).
 // Globals shared with scene 2 (fans clock, tunnel depth, flash callback's last position) live in d.wipeout (wipeoutState).
 import { f32, trunc, toInt, idiv } from '../core.js';
-import { gridExpand, GRID_W, GRID_H } from '../fx/grid.js';
+import { gridExpand, gridExpandShaded, GRID_W, GRID_H } from '../fx/grid.js';
 import { Fans, StringArt, wipeoutState } from './wipeout.js';
 import { Mesh, rotation, splitHalves } from '../fx/engine3d.js';
 import { phongTriangle } from '../fx/fillers.js';
+import { blackTriangle } from '../fx/blackTriangle.js';
+import { glowLine } from '../fx/glow.js';
+import { Metaballs } from '../fx/metaballs.js';
+import { demoCamera, cameraUpdate } from '../fx/camera.js';
+import { heaven2 } from './heaven2.js';
 
 export function heavenState(d) {
   return d.heaven ??= {
@@ -19,8 +30,17 @@ export function heavenState(d) {
     shownPal: 0,         // 0x157d74: which palette/shading pair is installed (0x12e684 installs [0x2499e8]'s when it changes)
     wantPal: 0,          // 0x2499e8: which one the sub-scenes ask for (0 = 3d, else wire)
     toggle: 0,           // 0x2499fc: flipped every 32 song steps by 0x12e534 while below 2
-    spin: 200,           // 0x157d78: sub-scene 3's clock, +2 per tick (0x123384); 200 = the program's initial value
+    spin: 200,           // 0x157d78: the 3D engine's clock, +2 per tick (0x123384) and +1 (0x12685c, sub-scene 5); 200 = initial value
+    base: new Float32Array([-1000, 0, 60]),   // 0x1c1d34..3c: the point sub-scene 5's camera and blobs move around (0x127670(0x17))
+    fizz: { count: 1200, phase: f32(0), step: 0 },   // 0x157d84, 0x23efa0, 0x23ef9c: the clocks of callback 0x1280cc (0x128100)
+    balls: null,         // the metaballs (fx/metaballs.js) made by 0x1268bc at the set-up
+    turnBack: null,      // callback 0x12e438 (sub-scene 5): eases the camera's turn rate back to savedTurn (live at frame 2820's exit)
+    ballTick: null,      // callback 0x12685c (sub-scene 5): spin + 1, the balls' approach
+    fizzTick: null, camTick: null,   // callbacks 0x1280cc, 0x12764c (set-up)
     light: new Float32Array([0.1, -0.2, 1]),   // 0x157d68: the 3D engine's light direction (initial values), normalised in place every frame
+    cam: demoCamera(d),  // the shared chase camera (fx/camera.js, d.camera: 0x1a0120 matrix, 0x1a018c eye, ..., clock 0x1c1d6c),
+                         // left by scene 6; also the mesh engine's camera (see the set-up)
+    savedDamping: 0, savedTurn: 0,   // 0x2493e0, 0x2493e4: the camera's damping / turn rate before sub-scene 4 changed them
   };
 }
 
@@ -78,20 +98,55 @@ export class Warp {
   }
 }
 
-// ---------- 0x1268bc (set-up only): 16 particles of a later sub-scene. Only the random draws are needed so far (they decide the
-// rand state the warp's set-up sees); the fields are kept as the asm computes them but are NOT verified yet. The first half of the
-// routine (tables 0x1532a1.., 0x1a18e4) and its mallocs are not ported.
-function particles(d) {
-  const rand = d.rand, out = [];
-  for (let i = 0; i < 16; i++) {
-    const a = f32(rand.next() * 3.14159265493 * 3.0517578125e-05);
-    const b = rand.next() * 3.14159265493 * 1.52587890625e-05;
-    const p = { dir: [f32(Math.cos(a) * Math.sin(b)), f32(Math.sin(b) * Math.sin(a)), f32(Math.cos(b))], dist: 50 };
-    p.size = [0, 0, 0].map(() => f32(idiv(rand.next(), 250) + 48));
-    p.r0 = f32(rand.next()); p.r1 = f32(rand.next()); p.one = 1; p.r2 = f32(rand.next());
-    out.push(p);
+// ---------- 0x1278a4(radius): where the camera's spring pulls the eye (0x1c1d4c), three sines of the clock 0x1c1d6c (x87 order).
+function cameraHome(cam, clock, radius) {
+  const sA = Math.sin(clock * 0.0005000000237487257 + 64);              // 0x150b47, 0x150b4b
+  const c4 = clock * 4;                                                 // 0x150b2b
+  const B = c4 * 0.0009090909090909091, C = c4 * 0.0014285714285714286 + 34;   // 0x150b2f, 0x150b37, 0x150b3f
+  const sB = Math.sin(B), sC = Math.sin(C), cB = Math.cos(B), cC = Math.cos(C);
+  const h = sA * (radius * 0.1666666716337204) + radius;                // 0x150b4f
+  cam.home[0] = f32(h * 2 * sC * cB);                                   // 0x150b53
+  cam.home[1] = f32(sC * h * sB);
+  cam.home[2] = f32(cC * h + -700);                                     // 0x150b57
+}
+
+// ---------- 0x127804(radius): sub-scene 5's version: the same three sines, around the base point [0x1c1d34..3c] (st.base)
+function cameraHomeAround(cam, clock, radius, base) {
+  const sA = Math.sin(clock * 0.0005000000237487257 + 64);              // 0x150b1f, 0x150b23
+  const B = clock * 0.0009090909090909091, C = clock * 0.0014285714285714286 + 34;   // 0x150b07, 0x150b0f, 0x150b17
+  const sB = Math.sin(B), sC = Math.sin(C), cB = Math.cos(B), cC = Math.cos(C);
+  const h = sA * (radius * 0.1666666716337204) + radius;                // 0x150b27
+  cam.home[2] = f32(h * cC + base[2]);
+  cam.home[0] = f32(cB * (sC * h) + base[0]);
+  cam.home[1] = f32(sB * (sC * h) + base[1]);
+}
+
+// ---------- 0x127014(depth, height): a floor/ceiling plane seen by the camera, into the grid (u, v, light w). Each grid point is a
+// view ray (depth along the forward row, -20.5 columns and -13 rows of the camera's x/y rows, stepped by one row per point),
+// cut by the plane y = +height (or y = -height when that one is behind); u, v = 128 * the hit's z and x, w = 307200 / t in
+// [0x100, 0x2000]. Float32 where the asm stores (the ray and t), x87 doubles in between.
+function planeGrid(g, m, eye, depth, height) {
+  let rx = f32(depth * m[6] - m[0] * 20.5 - m[3] * 13);                 // 0x150a5b (double 20.5), 0x150a63 (13.0)
+  let ry = f32(depth * m[7] - m[1] * 20.5 - m[4] * 13);
+  let rz = f32(depth * m[8] - m[2] * 20.5 - m[5] * 13);
+  for (let row = 0, p = 0; row < GRID_H; row++) {
+    for (let col = 0; col < GRID_W; col++, p++) {
+      let t = ry === 0 ? f32(1e24) : f32((height - eye[1]) / ry);       // ry = +-0: 0x6753c21c
+      if (0 > t) t = f32((-height - eye[1]) / ry);
+      const w0 = 307200 / t;                                            // 0x150a6f
+      const x = t * rx + eye[0], z = t * rz + eye[2];
+      g.u[p] = toInt(trunc(z * 128));                                   // 0x150a6b
+      let w = toInt(trunc(w0));
+      if (w < 0x100) w = 0x100;
+      if (w > 0x2000) w = 0x2000;
+      g.v[p] = toInt(trunc(x * 128));
+      g.w[p] = w;
+      rx = f32(rx + m[0]); ry = f32(ry + m[1]); rz = f32(rz + m[2]);
+    }
+    rx = f32((m[3] - m[0] * 41) + rx);                                  // 0x150a67: back to the row start, one row down
+    ry = f32((m[4] - m[1] * 41) + ry);
+    rz = f32((m[5] - m[2] * 41) + rz);
   }
-  return out;
 }
 
 export function* heaven(d) {
@@ -130,22 +185,35 @@ export function* heaven(d) {
     vga.scale = f32((vga.scale + -1) * 0.9575 + 1);
   };
   d.addCallback(scalePulse);
-  wirecutFad.set(d.pak.open('wirecut.fad').read(0x4000));                         // 0x1106a8 into slot 0, then copied
-  wireFad.set(d.pak.open('wire.fad').read(0x4000));
+  // 0x1106a8 loads each 16 KB table into slot 0, then the whole 64 KB slot is copied: the copies' upper 48 KB are whatever slot 0
+  // held (read by the mesh filler's shading in sub-scene 4's "wire" frames, so it matters)
+  heap.slot(0).set(d.pak.open('wirecut.fad').read(0x4000)); wirecutFad.set(heap.slot(0));
+  heap.slot(0).set(d.pak.open('wire.fad').read(0x4000)); wireFad.set(heap.slot(0));
   const fans = new Fans(d);                                                        // 0x12b110(0x17)
   const art = new StringArt(d);                                                    // 0x12bdb4(0x17)
   // 0x126f04: tex3d.raw = a palette and six 256 x 256 pictures
   const pics = [];
   for (let i = 0; i < 6; i++) pics.push(d.allocLow());                             // 0x1c1d1c..0x1c1d30
   { const f = d.pak.open('tex3d.raw'); vga.pal.set(f.read(0x300)); for (const p of pics) p.set(f.read(0x10000)); }
-  particles(d);                                                                    // 0x1268bc
-  // 0x127670(0x17), 0x128100(0x17): set-ups of later sub-scenes, NOT PORTED (no random draws, no palette change seen in the frames
-  // below; 0x128100 takes one more low buffer, kept so the slots stay where the original has them)
-  d.allocLow();                                                                    // 0x128100's 0x110ab4
+  st.balls = new Metaballs(d.rand);                                                 // 0x1268bc (also: [0x1c1d18] = the first picture)
+  st.cam.matrix.set([1, 0, 0, 0, 1, 0, 0, 0, 1]); st.cam.eye.set([0, 0, -70]);    //   0x114760(0, 0), eye (0, 0, -70)
+  // 0x127670(0x17): sub-scene 4's clock: [0x1c1d64] = 0, callback 0x12764c ([0x1c1d6c] += 4.0, [0x1c1d64]++) from now on
+  st.base.set([-1000, 0, 60]);                                                     // [0x1c1d34..3c]
+  st.cam.pending = 0;
+  d.addCallback(st.camTick = () => { st.cam.clock = f32(st.cam.clock + 4); st.cam.pending++; });   // 0x150a8b
+  // 0x128100(0x17): set-up of a later sub-scene: a malloc, one low buffer ([0x23efa8]) and callback 0x1280cc (its clocks); its
+  // drawing is NOT PORTED (not used before frame 2821)
+  st.fizzBuf = d.allocLow();                                                       // 0x128100's 0x110ab4
+  d.addCallback(st.fizzTick = () => {                                              // 0x1280cc
+    const z = st.fizz; z.phase = f32(z.phase + 0.23000000417232513); z.step = (z.step + 1) & 0xff; z.count = (z.count + 7) | 0;
+  });
   // 0x123540(0x17) = 0x12338c: sub-scene 3's object: two 256 x 200 texture halves, the environment map, the mesh
   const leftHalf = d.allocLow(), rightHalf = d.allocLow(), phong = d.allocLow();  // 0x1a12fc, 0x1a1300, 0x1a1304
   phong.set(d.pak.open('phong1.raw').read(0x10000));
   const mesh = new Mesh(d.pak.open('faceo.dat'), leftHalf, rightHalf);
+  // the engine's camera (0x1a0120 matrix, 0x1a018c eye) is the same memory sub-scene 4's chase camera (0x127444) moves: share it
+  st.cam.matrix.set(mesh.cam); st.cam.eye.set(mesh.camPos);
+  mesh.cam = st.cam.matrix; mesh.camPos = st.cam.eye;
   const warp = new Warp(d, pics[5]);                                               // 0x129ae8(0x17), texture [0x1c1d30]
   heap.slot(0).set(d.pak.open('3d.fad').read(0x4000));
   heap.slot(1).set(d.pak.open('3d.gst').read(0x10000));                           // 0x110824
@@ -161,6 +229,7 @@ export function* heaven(d) {
   };
   d.addCallback(install);
   vga.speed = 300;
+  st.cam.roll = 0;                                                                 // [0x1c1d68] = 0 (0x12eb07)
   d.b840 = (d.pos + 0x20) & ~0x3f;
 
   // ---- sub-scene 1: string art lighting the warped texture
@@ -192,10 +261,24 @@ export function* heaven(d) {
   vga.invert = 1; d.b840 = (d.pos + 0x20) & ~0x3f; vga.level = 0x8000; vga.speed = 100;
   // 0x11e223: environment-lit textured triangle (fx/fillers.js); texture = the face's half of the warp, env = phong1.raw, shade = slot 0
   const fill = (tri, dst, tex) => phongTriangle(tri, dst, heap.mem, tex.byteOffset, phong.byteOffset, heap.slot(0));
+  // 0x123118, used instead while the "wire" palette is installed ([0x157d74] != 0, tested per triangle in 0x123170): the triangle
+  // filled with 0 (0x11f88b, hidden-line removal) and, if it faces the viewer, its three edges as glow lines (0x12acf0): the back
+  // buffer then holds counts for 0x11c490.
+  const wire = tri => {
+    if (!blackTriangle(tri, d.back)) return;
+    const [A, B, C] = tri;
+    glowLine(d.back, A.x, A.y, B.x, B.y);
+    glowLine(d.back, C.x, C.y, B.x, B.y);
+    glowLine(d.back, A.x, A.y, C.x, C.y);
+  };
   const spin = () => { st.spin += 2; };                                           // 0x123384: [0x157d78] += 2
   d.addCallback(spin);                                                             // 0x123540(0x2b)
   do {
     warp.draw(d.work);
+    drawMesh();
+    yield d.back; flips++;
+  } while (d.pos < d.b840 + 0xc0);
+  function drawMesh() {
     // 0x123540(back)
     splitHalves(d.work, leftHalf, rightHalf);                                      // 0x11c3c4
     const t = st.spin;
@@ -206,9 +289,84 @@ export function* heaven(d) {
     if (!(0 <= mesh.dist)) mesh.dist = 0;
     if (mesh.transform()) {                                                        // 0x122be0
       mesh.shade(st.light);                                                        // 0x122e14
-      mesh.draw(d.back, fill);                                                    // 0x123170
+      mesh.draw(d.back, st.shownPal ? wire : fill);                               // 0x123170
     }
-    yield d.back; flips++;
+  }
+
+  // ---- sub-scene 4 (0x12ef72): the camera flies over a shaded plane (0x127670), the chrome mesh on top; past b840 + 0x60 the
+  // palette switches to "wire" and the frame becomes bd2.raw's picture lit by the back buffer (0x11c490 with wirecut.fad)
+  vga.invert = 0;
+  d.removeCallback(flash);
+  const cam = st.cam;
+  st.savedDamping = cam.damping; st.savedTurn = cam.turn;                          // 0x2493e0, 0x2493e4 (restored by a later sub-scene)
+  cam.damping = f32(0.6);                                                          // 0x157d7c = 0x3f19999a
+  cam.turn = f32(cam.turn * 0.20000000298023224);                                  // 0x157d80 *= 0x151664
+  cam.pending = 0;                                                                 // [0x1c1d64] = 0
+  st.toggle = 0;                                                                   // [0x2499fc] = 0
+  d.b840 = (d.pos + 0x20) & ~0x3f;
+  const ground = () => {
+    cameraHome(cam, cam.clock, 230);                                               // 0x1278a4(230.0)
+    cameraUpdate(cam, 3);                                                          // 0x127444(3)
+    planeGrid(d.grid, cam.matrix, cam.eye, 37.5, 290);                            // 0x127670(back) -> 0x127014(37.5, 290)
+    gridExpandShaded(d.grid, st.shownPal ? wireTex : pics[1], heap.slot(0), d.back);   // 0x11cddc
+    warp.draw(d.work);                                                             // 0x129ae8(work)
+  };
+  do {
+    ground();
+    drawMesh();                                                                    // 0x123540(back)
+    if (st.shownPal) {
+      d.work.set(bd2.subarray(st.toggle * 64000, st.toggle * 64000 + 64000));       // [0x2493b0] + [0x2499fc] * 64000
+      lightBy(wirecutFad, d.work, d.back);                                         // 0x11c490 with slot 0 = wirecut.fad for the call
+      yield d.work;
+    } else yield d.back;
+    flips++;
+    st.wantPal = d.b840 + 0x60 < d.pos ? 1 : 0;                                    // [0x2499e8]
   } while (d.pos < d.b840 + 0xc0);
-  throw new Error(`0x12e8e4: not ported past frame ${2010 + flips} (sub-scene 4, 0x12ef72.., not ported)`);
+  // 0x12f237: clean-up of sub-scene 4
+  st.wantPal = 0;
+  d.removeCallback(scalePulse);
+  d.free(wirecutFad);                                                              // (freed, but still read below: nothing reuses it)
+
+  // ---- sub-scene 5 (0x12f25a, frames 2425..2820): gold metaballs (fx/metaballs.js) over the plane, the camera circling them
+  const balls = st.balls;
+  d.addCallback(st.ballTick = () => { st.spin++; balls.tick(); });                // 0x126c14(0x2b): callback 0x12685c
+  st.base.set([-1000, 0, 60]);                                                     // [0x1c1d34..3c]
+  cam.home[1] = 0; cam.home[2] = -10; cam.target[1] = 0; cam.target[2] = 60;      // 0x1c1d50.., 0x1c1d44..
+  cam.home[0] = -1000; cam.target[0] = -1000; cam.pending = 0;
+  d.b840 = d.pos;
+  // 0x12e438: the camera's turn rate creeps back up to what it was before sub-scene 4 (+0.0004 a tick). The damping test compares
+  // [0x2493e0] with itself (fld; fld st0; fcompp), so the damping is never restored.
+  d.addCallback(st.turnBack = () => {
+    if (cam.turn < st.savedTurn) cam.turn = f32(cam.turn + 0.00039999998989515007);   // 0x151560
+  });
+  const blobs = () => {
+    cameraHomeAround(cam, cam.clock, 130, st.base);                                // 0x127804(130.0)
+    cameraUpdate(cam, 3);                                                          // 0x127444(3)
+    planeGrid(d.grid, cam.matrix, cam.eye, 37.5, 290);                            // 0x127670(back)
+    gridExpandShaded(d.grid, st.shownPal ? wireTex : pics[1], heap.slot(0), d.back);
+    balls.move(st.spin, st.base);                                                  // 0x126c14(back)
+    balls.build(cam);
+    balls.draw(d.back, heap.mem, pics[0].byteOffset - heap.mem.byteOffset, st.shownPal ? wire : null);
+  };
+  do {
+    blobs();
+    warp.draw(d.work);                                                             // 0x129ae8(work)
+    drawMesh();                                                                    // 0x123540(back)
+    yield d.back; flips++;
+  } while (d.pos < d.b840 + 0x30);
+  d.b840 = (d.pos + 0x20) & ~0x3f;
+  do {
+    blobs();
+    if (st.shownPal) {
+      st.toggle = 2;                                                               // [0x2499fc] = 2 (stops 0x12e534's toggling)
+      d.work.set(bd2.subarray(128000, 192000));                                    // bd2.raw's third picture
+      lightBy(wirecutFad, d.work, d.back);                                         // 0x11c490, slot 0 = [0x2499f8] for the call
+      yield d.work;
+    } else yield d.back;
+    flips++;
+    if (d.b840 + 0x100 <= d.pos) st.wantPal = 1;
+  } while (d.pos < d.b840 + 0x140);
+  // 0x12f66d..0x12fb18: the spirals and the photo of vic (frames 2821-3202)
+  yield* heaven2(d, st);
+  throw new Error('0x12e8e4: not ported past frame 3202 (0x12fad0.., scenes/heaven3.js)');
 }

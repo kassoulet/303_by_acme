@@ -16,7 +16,7 @@ export function axisRotation(out, ax, ay, az) {
   const xx = f32(x * x), yy = f32(y * y), zz = f32(z * z);
   const xs = f32(x * s), ys = f32(y * s), zs = f32(z * s);
   const k = 1 - c;
-  const p = x * y * k, q = x * z * k, r = y * z * k;            // kept in registers (double)
+  const p = f32(x * y) * k, q = x * z * k, r = y * z * k;       // x * y stored as float32 first ([esp+0x14]); the products kept in registers
   const p32 = f32(p), q32 = f32(q);
   out[0] = f32((1 - xx) * c + xx);
   out[1] = f32(p - zs);
@@ -44,10 +44,16 @@ export const cameraState = () => ({
   vel: new Float32Array(3),                                     // 0x1c1d58: the spring's velocity
   pending: 0,                                                   // 0x1c1d64: timer ticks not yet applied
   roll: 0,                                                      // 0x1c1d68 (float)
+  turn: f32(0.05),                                              // 0x157d80: turn rate (scene 6: 0.05; the 3D block's sub-scene 4: 0.01)
+  damping: f32(0.79),                                           // 0x157d7c: the spring's velocity damping (sub-scene 4: 0.6)
+  clock: 0,                                                     // 0x1c1d6c (float): the 3D block's camera-path clock (0x12764c: +4 a tick)
 });
+// One camera for the whole demo: the original keeps these in fixed globals that scenes hand to each other (scene 6 leaves its
+// target, velocity, roll and pending ticks to the 3D block). Scenes use d.camera, created on first use.
+export const demoCamera = d => d.camera ??= cameraState();
 
 const R1 = new Float32Array(9), R2 = new Float32Array(9), T = new Float32Array(9);
-// 0x127444(flags): one step per pending tick. flags & 1: turn toward the target; flags & 2: the spring moves z too.
+// 0x127444(flags): one step per pending tick (turn rate [0x157d80], damping [0x157d7c] from the camera object). flags & 1: turn toward the target; flags & 2: the spring moves z too.
 export function cameraUpdate(cam, flags) {
   const m = cam.matrix, e = cam.eye, t = cam.target;
   while (cam.pending) {
@@ -56,7 +62,7 @@ export function cameraUpdate(cam, flags) {
     const len = Math.sqrt(dxd * dx + dyd * dy + dzd * dz);
     cam.pending--;
     if (len > 0.01) {
-      const sc = f32(0.05000000074505806 / f32(len));
+      const sc = f32(cam.turn / f32(len));                       // [0x157d80]
       const ux = dx * sc, uy = dy * sc, uz = dz * sc;           // the direction, scaled to 0.05
       const ux32 = f32(ux), uy32 = f32(uy), uz32 = f32(uz);
       // cross product with the forward row (m6, m7, m8)
@@ -69,7 +75,7 @@ export function cameraUpdate(cam, flags) {
     }
     const n = flags & 2 ? 3 : 2;
     for (let i = 0; i < n; i++) {
-      const v = (cam.home[i] - e[i]) * 0.002 + cam.vel[i] * 0.7900000214576721;
+      const v = (cam.home[i] - e[i]) * 0.002 + cam.vel[i] * cam.damping;   // 0x150a7b, [0x157d7c]
       cam.vel[i] = v;
       e[i] = f32(v + e[i]);
     }

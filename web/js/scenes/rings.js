@@ -61,8 +61,8 @@ export function* rings(d) {
   const f = d.pak.open('tunnel.raw');
   v.pal.set(f.read(768)); tubeTex.set(f.read(65536)); envMap.set(f.read(65536));
   shade.set(d.pak.open('tunnel.fad').read(0x4000));                // 0x1106a8
+  d.blobClock = 0;       // 0x19c474: the blob clock (+4 per tick), shared with scenes 3/4 and the photo of vic (0x115734 variant 1)
   const S = {
-    clock: 0,            // 0x19c474: +4 per tick
     swing: 0,            // 0x19c478: -5 per tick in the last part (the tube's rotation)
     along: 0,            // 0x19c47c (float32): the blob ring's position along the axis
     camZ: f32(-1),       // 0x19c658 (float32): the camera's position along the axis
@@ -75,7 +75,7 @@ export function* rings(d) {
   };
   d.sceneTick = () => {                                            // 0x115ffc
     S.along = f32(S.along - S.speedAlong);
-    S.clock += 4;
+    d.blobClock += 4;
     S.camZ = f32(S.camZ - S.speedZ);
     if (d.b840 + 0x80 < d.pos) {                                   // the last part: flash once, then fly back
       if (S.swing === 0) { v.speed = 300; v.level = 0x8000; }
@@ -101,7 +101,7 @@ export function* rings(d) {
     // the tube: rotation from the swing clock (0x11cd4b), axis offset from the scene clock
     const sw = S.swing;
     const rot = rotation(toInt(trunc(Math.sin(sw * 0.001) * 512)), toInt(trunc(Math.sin(sw * 0.0025) * 10)));
-    const t = S.clock;
+    const t = d.blobClock;
     const sa = Math.sin(t * 0.002364066193853428), cb = Math.cos(t * 0.0025 + 432);
     const scroll = (SIN[(idiv(t, 3) + 0x53e) & 1023] >> 2) + 15 * t;
     const offA = f32(sa * 15 * S.wobble), offB = f32(S.wobble * (cb * 12));   // 0x19c650, 0x19c654
