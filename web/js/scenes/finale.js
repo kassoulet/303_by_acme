@@ -58,7 +58,7 @@ export function* finale(d) {
   let blurWidth = 0xc0, blurGoal = 0;                   // 0x2475e4 / 0x2475e8: blur width * 3 and where it is heading
   let lastPos = -1;                                     // 0x157d98 (only this scene uses it; -1 in the data segment)
   const jitter = jitterBytes(d);
-  if (d.negative === undefined) d.negative = 0;         // 0x2473b0: 0 = normal, 1 = negative, decays by 0.021 per tick
+  const L = d.lyrics ??= { flash: 0 };                  // 0x2473b0 = the sung words' `flash` (fx/lyrics.js): 0 = normal, 1 = negative, decays by 0.021 per tick
 
   // 0x12a6d8: the timer callback
   const tick = () => {
@@ -66,7 +66,7 @@ export function* finale(d) {
       lastPos = d.pos;
       shuffleJitter(d);                                 // 0x115494
       if ((lastPos & 3) === 0) {                        // every 4th row
-        if ((d.rand.next() & 0x1f) === 0) d.negative = d.negative > 0.5 ? 0 : 1;   // 1 in 32: flip to (or back from) the negative
+        if ((d.rand.next() & 0x1f) === 0) L.flash = L.flash > 0.5 ? 0 : 1;   // 1 in 32: flip to (or back from) the negative
         for (let n = 0; n < 16; n++) {                  // reshuffle 16 cells
           const icon = d.rand.next() & 7, row = d.rand.next() % 5, col = d.rand.next() % 7;
           wall[row * 7 + col] = icon;
@@ -77,8 +77,8 @@ export function* finale(d) {
     }
     if (blurWidth < blurGoal) blurWidth += 3;
     if (blurWidth > blurGoal) blurWidth -= 2;
-    if (0 < d.negative) d.negative = f32(d.negative + f32(-0.021));
-    if (0 > d.negative) d.negative = 0;
+    if (0 < L.flash) L.flash = f32(L.flash + f32(-0.021));
+    if (0 > L.flash) L.flash = 0;
   };
   d.addCallback(tick);
 
@@ -107,8 +107,8 @@ export function* finale(d) {
         for (let i = 0; i < rows * 320; i++) if (screen[top + i] < blurred[i]) screen[top + i] = blurred[i];
       }
     }
-    // the curve: contrast 1 + 0.2 * |jitter 0x19c637| (clamped at 255), then a mix toward the negative by d.negative
-    const contrast = Math.abs(jitter[7]) * 0.2 + 1, neg = d.negative;
+    // the curve: contrast 1 + 0.2 * |jitter 0x19c637| (clamped at 255), then a mix toward the negative by L.flash
+    const contrast = Math.abs(jitter[7]) * 0.2 + 1, neg = L.flash;
     for (let i = 0; i < 256; i++) {
       let c = toInt(trunc(contrast * i)); if (c > 255) c = 255;
       let o = toInt(trunc((1 - neg) * c + neg * (255 - c)));
