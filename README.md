@@ -31,7 +31,7 @@ against. Long-form log: `re/NOTES.md`.
   (contours), worst single frames 98-101 ms at scene set-ups (frames 0 and 2011). In Firefox the earlier precomputing player computed the whole demo in 32 s (5.5 ms/frame),
   far ahead of the 40 ms a frame needs; a slower machine than this one was not tried.
 - **Not exact / not verified:** the audio (see Known limits); timing on a real PC (see the flip-locked golden above); Chrome (`shot.mjs`
-  need `google-chrome`, not on this machine; they were adapted to the new player but not run).
+  needs `google-chrome`, not on this machine; never run against this player).
 
 ## The readable port, per scene
 All chained from frame 0 (`porttest.mjs`, pixels + DAC). Standalone checks of single scenes from the original's state at their first frame:
