@@ -1,13 +1,12 @@
-// player.js - the 303 player: the readable port (js/demo.js) runs in a worker (js/worker.js) from frame 0 and sends every frame
-// (320x200 palette indices + the 6-bit VGA DAC); the music is GARLIC.PAK (+ the KETCHUP.PAK vocals) played by libopenmpt.
+// player.js - the 303 player: the readable port (js/demo.js) runs in real time in a worker (js/worker.js), which computes the frame the
+// clock maps to when the player asks for it; the music is GARLIC.PAK (+ the KETCHUP.PAK vocals) played by libopenmpt.
 //
 // Timeline: frame k is shown at module time T[k]. T[k] is the song position the demo itself read at that flip (assets/mt.json,
 // order/row + tick interpolation, see the README). From frame 5036 on the song position is stuck at the end of the module (the
 // demo keeps drawing for a while after the music has ended), so there T advances by the demo's own clock: ticks / 70 s.
 // Past the captured run (flip 5207) the port uses a synthetic 3 ticks per frame (Timeline.SYNTHETIC_TICKS, not verifiable).
-// Seek: frames are kept deflate-compressed in memory as the worker makes them (about 0.5x of 64000 B), a window around the
-// playhead is inflated; seeking back is exact and instant, seeking ahead of the worker shows the last computed frame until the
-// worker gets there (it runs much faster than real time).
+// Seek: the worker restores the snapshot of the scene the time falls in and runs the port up to the frame (see worker.js); until it
+// is there the last frame stays on screen and the line under the player says so.
 import { Timeline } from './demo.js';
 const $ = id => document.getElementById(id), cvs = $('c'), ctx = cvs.getContext('2d');
 const OFF = +(new URLSearchParams(location.search).get('off') || 0);   // picture vs music offset in s
@@ -19,23 +18,17 @@ const T = [];                                                        // frame ->
 const frameTime = k => { while (T.length <= k) { const j = T.length; T.push(j <= FLAT ? mt[j] : T[j - 1] + timeline.ticksAfter(j - 1) * TICK); } return T[k]; };
 let lastFrame = 5352;                                                // where the port's last scene ends (measured in node; updated by the worker)
 let dur = frameTime(lastFrame) + 0.04;
-const F = { fr: [], pal: [], n: -1, bytes: 0, done: false, ms: 0 }, DEC = new Map(), busy = new Set();
-let shown = -1, lastPal = null; const img = ctx.createImageData(320, 200);
-const zip = async (b, mode) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new (mode ? CompressionStream : DecompressionStream)('deflate-raw'))).arrayBuffer());
-const store = async (k, fr, pal) => { if (lastPal && lastPal.every((v, i) => v === pal[i])) pal = lastPal; else lastPal = pal; F.pal[k] = pal; const z = await zip(fr, true); F.fr[k] = z; F.bytes += z.length; F.n = Math.max(F.n, k); };
-const want = k => { if (k < 0 || !F.fr[k] || DEC.has(k) || busy.has(k)) return; busy.add(k); zip(F.fr[k], false).then(f => { DEC.set(k, f); busy.delete(k); }); };
+let shown = -1, asked = -1, busy = null, ms = 0; const img = ctx.createImageData(320, 200);
 const frameAt = t => { if (t < frameTime(0)) return 0; let lo = 0, hi = lastFrame; frameTime(hi); while (lo < hi) { const m = (lo + hi + 1) >> 1; if (T[m] <= t) lo = m; else hi = m - 1; } return lo; };
 const w = new Worker('js/worker.js', { type: 'module' });
-w.onmessage = e => { const m = e.data; if (m.fr) store(m.k, m.fr, m.pal); else if (m.done) { F.done = true; F.ms = m.ms; lastFrame = m.n - 1; dur = frameTime(lastFrame) + 0.04; $('seek').max = Math.round(dur * 10); } };
-w.onerror = e => console.error('port worker', e);
-const draw = sec => {
-  const k = frameAt(Math.max(0, sec + OFF));
-  for (let j = k; j < k + 40; j++) want(j); for (const j of DEC.keys()) if (j < k - 8 || j > k + 80) DEC.delete(j);
-  if (k === shown || !DEC.has(k)) return;                             // not computed / not inflated yet: keep the frame on screen
-  const s = k, f = DEC.get(s), p = F.pal[s], im = img.data;
+const paint = (k, f, p) => {
+  const im = img.data;
   for (let i = 0; i < 64000; i++) { const c = f[i] * 3, o = i * 4; im[o] = p[c] * 255 / 63; im[o + 1] = p[c + 1] * 255 / 63; im[o + 2] = p[c + 2] * 255 / 63; im[o + 3] = 255; }
-  ctx.putImageData(img, 0, 0); shown = s;
+  ctx.putImageData(img, 0, 0); shown = k;
 };
+w.onmessage = e => { const m = e.data; if (m.fr) { paint(m.k, m.fr, m.pal); ms = m.ms; busy = null; } else if (m.busy !== undefined) busy = m; else if (m.done) { lastFrame = m.last; dur = frameTime(lastFrame) + 0.04; $('seek').max = Math.round(dur * 10); } };
+w.onerror = e => console.error('port worker', e);
+const draw = sec => { const k = frameAt(Math.max(0, sec + OFF)); if (k !== asked) { asked = k; w.postMessage({ k }); } };
 let playing = false, tBase = 0, wall0 = 0, cp = null, ac = null, buf = null, seekAt = -1, started = false, muted = false;
 const now = () => performance.now() / 1000, cur = () => playing ? Math.min(dur, tBase + (now() - wall0)) : tBase;
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -73,10 +66,10 @@ addEventListener('keydown', e => {
 function loop() {
   const t = cur(); if (playing && t >= dur - 0.01) { tBase = dur; playing = false; sync(); }
   if (!drag) sk.value = Math.round(t * 10); $('tm').textContent = fmt(t) + ' / ' + fmt(dur);
-  $('rc').textContent = `frames computed: ${F.n + 1}${F.done ? ' (all, ' + (F.ms / (F.n + 1)).toFixed(1) + ' ms/frame)' : ''}, ${(F.bytes / 1048576).toFixed(0)} MB compressed`
-    + ` - frame ${shown}` + (shown !== frameAt(Math.max(0, t + OFF)) ? ' (waiting for the worker)' : '');
+  $('rc').textContent = `real-time port: frame ${shown}` + (ms ? `, ${ms.toFixed(1)} ms/frame in the worker` : '')
+    + (busy ? ` - seeking: computing frame ${busy.busy} of ${busy.goal}` : shown !== asked && asked >= 0 ? ' (computing)' : '');
   draw(t); requestAnimationFrame(loop);
 }
 $('go').textContent = 'Click or press Space to start (sound on)';
-Object.assign(window, { demoReady: true, seekTo: seek, F, shown: () => shown, wantFrame: t => frameAt(Math.max(0, t + OFF)), frameTime, lastFrame: () => lastFrame });
+Object.assign(window, { demoReady: true, seekTo: seek, shown: () => shown, workerMs: () => ms, wantFrame: t => frameAt(Math.max(0, t + OFF)), frameTime, lastFrame: () => lastFrame });
 const q0 = new URLSearchParams(location.search).get('t'); tBase = +(q0 || 0); if (q0 !== null) $('go').style.display = 'none'; loop();

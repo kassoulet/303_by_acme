@@ -28,6 +28,8 @@ class Heap {
   free(buf) { if (!buf) { this.used.fill(false); return; } this.used[(buf.byteOffset - this.mem.byteOffset) / 65536] = false; }
 }
 
+const SKIP = new Set(['timeline', 'files', 'pak', 'onScene']);   // read-only data and the player's hook: not part of a snapshot
+
 export class Timeline {   // web/assets/timeline.json: ticks per frame and the song position per tick, as captured (re/oracle/mkpos.mjs)
   constructor(j) {
     this.ticks = j.ticks; this.pos0 = j.pos0; this.n = j.ticks.length;
@@ -79,21 +81,53 @@ export class Demo {
     this.b840 = (this.pos + 0x20) & ~0x3f;
     this.heap.free(); this.removeCallback(null); this.sceneTick = null;
   }
-  *script() {
-    yield* tunnel(this); this.between();         // frames    0 -  978
-    yield* wipeout(this); this.between();        // frames  979 - 1302
-    yield* contours(this); this.between();       // frames 1303 - 1449
-    yield* photo(this); this.between();          // frames 1450 - 1590
-    yield* breakdance(this); this.between();     // frames 1591 - 1747
-    yield* web(this); this.between();            // frames 1748 - 1878
-    yield* rings(this); this.between();          // frames 1879 - 2010
-    yield* heaven(this); this.between();         // frames 2011 - 3976
-    yield* office(this); this.between();         // frames 3977 - 4282 (the script runs a second between block first: no effect)
-    yield* finale(this);                         // frames 4283 - 5207 captured; with synthetic ticks it ends at 5352
+  // The scenes with the frame each one starts at (in the captured run). script(i) runs the demo from scene i on; onScene(i, k) is
+  // called as scene i begins, after the ticks that follow the previous scene's last frame: the player takes its seek snapshots there.
+  static SCENES = [[0, tunnel], [979, wipeout], [1303, contours], [1450, photo], [1591, breakdance], [1748, web], [1879, rings],
+    [2011, heaven], [3977, office], [4283, finale]];   // office: the script runs a second between block first (no effect)
+  *script(from = 0) {
+    const S = Demo.SCENES;
+    for (let i = from; i < S.length; i++) {
+      if (this.onScene) this.onScene(i, S[i][0]);
+      yield* S[i][1](this);                       // the finale's last frame is 5207 in the capture; with synthetic ticks it ends at 5352
+      if (i < S.length - 1) this.between();
+    }
   }
-  // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
+  // Seek snapshots: the whole JS state of the demo object (every field except the read-only data), copied deeply. Typed arrays are
+  // copied by value and written back in place (several are views of one buffer, e.g. back and work); plain objects and arrays keep
+  // their identity and get their fields back; fields added later (a scene's state object) are removed. Between scenes no generator
+  // and no callback is alive, so this is the complete state.
+  snapshot() {
+    const seen = new Map();
+    const snap = v => {
+      if (v === null || typeof v !== 'object') return { v };
+      if (seen.has(v)) return seen.get(v);
+      if (ArrayBuffer.isView(v)) { const r = { t: v, c: v.slice() }; seen.set(v, r); return r; }
+      const r = { o: v, keys: null }; seen.set(v, r);
+      r.keys = Object.keys(v).filter(k => !(v === this && SKIP.has(k))).map(k => [k, snap(v[k])]);
+      if (Array.isArray(v)) r.len = v.length;
+      return r;
+    };
+    return snap(this);
+  }
+  restore(state) {
+    const done = new Set();
+    const put = r => {
+      if ('v' in r) return r.v;
+      if (done.has(r)) return r.t || r.o;
+      done.add(r);
+      if (r.t) { r.t.set(r.c); return r.t; }
+      const o = r.o, want = new Set(r.keys.map(([k]) => k));
+      for (const k of Object.keys(o)) if (!want.has(k) && !(o === this && SKIP.has(k))) delete o[k];
+      if (r.len !== undefined) o.length = r.len;
+      for (const [k, c] of r.keys) o[k] = put(c);
+      return o;
+    };
+    put(state);
+  }
+  // Start from the original's state  // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
   // frame k-1): the shared state only; a scene's own variables are set up by the scene itself. Used by web/tools/scenetest.mjs.
-  restore(buf) {
+  restoreDump(buf) {
     const lo = buf.subarray(0, 0x200000), hi = buf.subarray(0x200000, 0x400000), dacs = buf.subarray(0x400000, 0x400300);
     const info = JSON.parse(Buffer.from(buf.subarray(0x400300)).toString());
     const dv = new DataView(lo.buffer, lo.byteOffset, lo.byteLength), i32 = a => dv.getInt32(a - 0x100000, true), f32at = a => dv.getFloat32(a - 0x100000, true);

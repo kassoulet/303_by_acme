@@ -1,6 +1,6 @@
 // node web/tools/fftest.mjs [URL] : headless Firefox over WebDriver BiDi (for machines without google-chrome; full.mjs/shot.mjs need Chrome's CDP).
 // Without URL it serves web/ itself. Checks: the linked pages load, web/ ships no recompiled code, the player is 4:3, the worker
-// (the readable port, js/demo.js) computes the whole demo, play runs the clock, pause freezes clock and frame, and every seek shows
+// (the readable port, js/demo.js) renders in real time while playing, play runs the clock, pause freezes clock and frame, and every seek shows
 // exactly the frame the time maps to, with the canvas compared byte for byte with the same port frame rendered here in node.
 import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';
 import { Demo, Timeline } from '../js/demo.js';
@@ -48,13 +48,10 @@ for (let i = 0; i < 120; i++) { await sleep(500); if (await ev('window.demoReady
 check(await ev('window.demoReady') === true, 'player ready');
 const r = JSON.parse(await ev("JSON.stringify(document.getElementById('c').getBoundingClientRect())"));
 check(Math.abs(r.width / r.height - 4 / 3) < 0.01, `canvas ${r.width.toFixed(0)}x${r.height.toFixed(0)} aspect ${(r.width / r.height).toFixed(3)} (4:3)`);
-const t0 = Date.now();
-while (!(await ev('F.done')) && Date.now() - t0 < 300000) await sleep(2000);
-const N = await ev('F.n'), LAST = await ev('window.lastFrame()');
-check(await ev('F.done') && N === LAST && LAST === 5352, `worker computed the whole demo: frames 0..${N} (last ${LAST}) in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${(await ev('F.ms / (F.n + 1)')).toFixed(1)} ms/frame in the worker, ${(await ev('F.bytes/1048576')).toFixed(0)} MB compressed`);
 await ev("document.getElementById('go').click()");
 let a1; for (let i = 0; i < 40; i++) { await sleep(500); a1 = await ev("document.getElementById('tm').textContent"); if (!a1.startsWith('0:00') && !a1.startsWith('0:01')) break; }
-check(!a1.startsWith('0:00'), `play: clock runs (${a1})`); await ev("document.getElementById('pp').click()");
+const fa = await ev('window.shown()'); await sleep(1500); const fb = await ev('window.shown()');
+check(!a1.startsWith('0:00') && fb > fa, `play: clock runs (${a1}), the worker renders in real time (frame ${fa} -> ${fb} in 1.5 s, ${(await ev('window.workerMs()')).toFixed(1)} ms/frame in the worker)`); await ev("document.getElementById('pp').click()");
 await sleep(700);
 const p1 = await ev("document.getElementById('tm').textContent"), f1 = await ev('window.shown()'); await sleep(2000);
 const p2 = await ev("document.getElementById('tm').textContent"), f2 = await ev('window.shown()');
@@ -72,13 +69,14 @@ for (const { k, frame, dac } of new Demo(files, new Timeline(JSON.parse(fs.readF
 }
 for (let i = 0; i < targets.length; i++) {
   const t = targets[i], want = wantK[i];
-  await ev(`window.seekTo(${t})`); await sleep(800);
-  const shown = await ev('window.shown()');
+  const ts = Date.now(); await ev(`window.seekTo(${t})`); let shown;
+  for (let j = 0; j < 120; j++) { await sleep(250); shown = await ev('window.shown()'); if (shown === want) break; }   // the worker replays from the scene's snapshot
+  await sleep(100); const secs = ((Date.now() - ts) / 1000).toFixed(1);
   const got = Buffer.from(await ev("(()=>{const d=document.getElementById('c').getContext('2d').getImageData(0,0,320,200).data;let s='';for(let i=0;i<d.length;i+=8192)s+=String.fromCharCode(...d.subarray(i,i+8192));return btoa(s);})()"), 'base64');
   const { fr, pal } = ref.get(want), exp = new Uint8ClampedArray(256000);
   for (let j = 0; j < 64000; j++) { const c = fr[j] * 3; exp[j * 4] = pal[c] * 255 / 63; exp[j * 4 + 1] = pal[c + 1] * 255 / 63; exp[j * 4 + 2] = pal[c + 2] * 255 / 63; exp[j * 4 + 3] = 255; }
   let diff = 0; for (let j = 0; j < 256000; j++) if (got[j] !== exp[j]) diff++;
-  check(shown === want && diff === 0, `seek ${t} s: frame ${want} wanted, ${shown} shown, canvas vs the node port frame: ${diff} differing bytes (tm ${await ev("document.getElementById('tm').textContent")})`);
+  check(shown === want && diff === 0, `seek ${t} s: frame ${want} wanted, ${shown} shown, canvas vs the node port frame: ${diff} differing bytes, ${secs} s (tm ${await ev("document.getElementById('tm').textContent")})`);
 }
 const errs = logs.filter(l => /^error/.test(l)); check(errs.length === 0, `console errors: ${errs.length}` + (errs.length ? '\n  ' + errs.slice(0, 10).join('\n  ') : ''));
 console.log(fails ? `${fails} check(s) failed` : 'all checks passed');

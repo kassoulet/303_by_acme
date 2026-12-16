@@ -20,13 +20,17 @@ against. Long-form log: `re/NOTES.md`.
   taken from an earlier free-running capture), each ISR run to completion. It is one valid run of the demo under that tick schedule, not necessarily
   what a real PC timer interrupt would interleave mid-frame; the port is exact against *this* reference. The ticks per frame are shipped in
   `web/assets/timeline.json` and drive the port.
-- **Browser = node:** `node web/tools/fftest.mjs` (headless Firefox, serves `web/` itself) lets the worker compute the whole demo, then seeks to 11 times
-  and compares the canvas with the same port frame rendered in node: **23/23 checks pass** (2026-12-16), each of the 11 seeks (frames 0, 17, 600, 1650,
-  2200, 3000, 3650, 4170, 5000, 5076, 1355) **0 differing bytes**, the worker computed frames 0..5352 in 28-32 s, 0 console errors.
+- **Browser = node:** `node web/tools/fftest.mjs` (headless Firefox, serves `web/` itself) plays (the worker renders live: 28 frames in 1.5 s of play,
+  3.4-6.3 ms/frame average in the worker over 3 runs), pauses, then seeks to 11 times and compares the canvas with the same port frame rendered in
+  node: **22/22 checks pass** (2026-12-16), each of the 11 seeks (frames 0, 17, 600, 1650, 2200, 3000, 3650, 4170, 5000, 5076, 1355) **0 differing
+  bytes**, each shown 0.4-2.9 s after the seek, 0 console errors.
+- **Seek = straight run:** `node web/tools/seektest.mjs` runs the port once from frame 0 (hash of every frame, picture + DAC), then seeks like the
+  worker (restore the scene-start snapshot, replay to the frame) to 17 frames in a mixed order, incl. scene first/last frames: **17/17 identical**;
+  in node a seek costs 5 ms (a scene start) to 4.2 s (frame 3976, the end of the 1966-frame heaven scene), 10.3 s for the very first jump to the end.
 - **Speed:** `node web/tools/perf.mjs` (node, one machine, not idle-controlled) - 5353 frames in 26.9 s; per scene 1.5 (finale) to 9.8 ms/frame
-  (contours), worst single frames 98-101 ms at scene set-ups (frames 0 and 2011). In Firefox the worker took 32 s for the whole demo (5.5 ms/frame),
+  (contours), worst single frames 98-101 ms at scene set-ups (frames 0 and 2011). In Firefox the earlier precomputing player computed the whole demo in 32 s (5.5 ms/frame),
   far ahead of the 40 ms a frame needs; a slower machine than this one was not tried.
-- **Not exact / not verified:** the audio (see Known limits); timing on a real PC (see the flip-locked golden above); Chrome (`full.mjs`, `shot.mjs`
+- **Not exact / not verified:** the audio (see Known limits); timing on a real PC (see the flip-locked golden above); Chrome (`shot.mjs`
   need `google-chrome`, not on this machine; they were adapted to the new player but not run).
 
 ## The readable port, per scene
@@ -50,10 +54,11 @@ All chained from frame 0 (`porttest.mjs`, pixels + DAC). Standalone checks of si
 | 4283-5207 (5352) | 20, icon wall, TB-303 | `scenes/finale.js` |
 
 ## Player (`web/`)
-`cd web && python3 -m http.server`. `web/js/worker.js` runs the port (`Demo.frames()`) from frame 0 and posts every frame (320x200 indices + the 6-bit
-DAC). `web/js/player.js` keeps them **deflate-compressed** (`CompressionStream`, ~149 MB for the 5353 frames instead of 343 MB) and inflates a window
-around the playhead, so a seek to any computed frame is immediate and exact; a seek ahead of the worker keeps the last computed frame on screen until
-the worker gets there (the line under the player says so). Pause, seek (slider, +-5/10 s keys, Home/End), fullscreen, mute, `?t=SECONDS`,
+`cd web && python3 -m http.server`. **Real time, nothing precomputed:** `web/js/worker.js` holds the live port (`Demo.frames()`); `web/js/player.js`
+asks it for the frame its clock maps to and the worker runs the scene code up to that frame and sends it (320x200 indices + the 6-bit DAC). Seek:
+going forward the worker keeps running; going back (or forward into a scene already passed) it restores the snapshot of the JS state taken when the
+demo entered that scene (`Demo.snapshot()`/`restore()`: a deep copy of the demo object between two scenes, when no generator or timer callback is
+alive) and replays from the scene start; the last frame stays on screen meanwhile and the line under the player says so. Pause, seek (slider, +-5/10 s keys, Home/End), fullscreen, mute, `?t=SECONDS`,
 `?off=SECONDS` (picture vs music). Frame k is shown at module time `mt[k]` (`web/assets/mt.json`: the song position the demo itself read at that flip,
 order/row + tick interpolation through libopenmpt); after the module ends (frame 5036 on) the picture clock runs on the demo's own ticks / 70 s.
 - Music: `GARLIC.PAK` is a bare PolyTracker PTM (30 channels, 37 orders, 90 samples), played with libopenmpt (chiptune3 worklet, `web/vendor`), 244.87 s. **Its samples 48-90 (bleeps, heartbeat, beats and the sampled voice, 43 samples, 2,430,720 bytes, c4spd 22050) are not in that file**: their sample offsets are 0..2430720, i.e. a separate bank, `KETCHUP.PAK` = MPEG-1 Layer II mono 32 kHz 64 kbit (2110 frames x 1152 = exactly 2,430,720 samples). The demo ("Vocal extensions by statix") only unpacks it for a real sound card; under `-n` (nosound, what the emulator ran) it never opens ketchup.pak. The first web version played the bare PTM, so libopenmpt read those offsets out of the file head (header/pattern bytes played as **noise** for samples 48-64) or past EOF (silence for 65-90): 536 of 6914 note triggers were wrong. `web/tools/mkmusic.py` now decodes KETCHUP.PAK with ffmpeg, keeps the top 8 bits (the PTM sample type is 8-bit delta PCM) and appends it to GARLIC.PAK, re-pointing only those 43 sample offsets (everything else byte-identical) -> `web/assets/music.ptm` (3.1 MB).
