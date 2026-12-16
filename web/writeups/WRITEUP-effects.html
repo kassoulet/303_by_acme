@@ -88,6 +88,9 @@ end (scene 20)</a></li>
 <li><a href="#4-assets" id="toc-4-assets">4. Assets</a></li>
 <li><a href="#5-how-this-was-found" id="toc-5-how-this-was-found">5. How
 this was found</a></li>
+<li><a href="#6-where-each-scene-lives-in-the-port"
+id="toc-6-where-each-scene-lives-in-the-port">6. Where each scene lives
+in the port</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -475,7 +478,9 @@ and textures the code opens by name (<code>opening1.raw</code>,
 <tr>
 <td><code>PARANOID.LZW</code></td>
 <td>141 K</td>
-<td>opened with <code>smalfont.raw</code>; contents not examined</td>
+<td>the face video of scenes 16-18
+(<code>web/js/fx/rippleVideo.js</code>, 0x114920/0x116970/0x116b34; the
+port uses its luma only)</td>
 </tr>
 <tr>
 <td><code>303.NFO</code>, <code>FILE_ID.DIZ</code></td>
@@ -491,10 +496,121 @@ the two clocks was wrong.</p>
 recompile (<code>re/rc</code> output with a hook on every function
 entry), run over all 5207 frames; the asm was read in
 <code>re/rc/code.dis</code>; table contents come from the snapshot or
-from a memory dump of the recompile at a chosen frame. The figures are
+from a memory dump of the recompile at a chosen frame. The figures were
 rendered from the recompile's frames by
-<code>figures/make_figures.py</code> (frames dumped with
-<code>node figures/dumpframes.mjs DIR</code>). How the port itself was
-made: <code>re/NOTES.md</code> and the README.</p>
+<code>figures/make_figures.py</code>;
+<code>node figures/dumpframes.mjs DIR</code> now dumps the readable
+port's frames, which are the same on frames 0..5207. How the port itself
+was made: <code>re/NOTES.md</code> and the README.</p>
+<h2 id="6-where-each-scene-lives-in-the-port">6. Where each scene lives
+in the port</h2>
+<p>The player runs a readable JavaScript port (<code>web/js/</code>),
+one module per scene and per effect, each checked frame by frame against
+the original; the whole run 0..5207 is exact chained from frame 0
+(README). The scene numbers below are this document's (section 2); the
+long C function 0x12e8e4 that draws scenes 8-18 is split in four modules
+at its own set-up/clean-up calls.</p>
+<table>
+<thead>
+<tr>
+<th>scenes (section 2)</th>
+<th>frames</th>
+<th>module (<code>web/js/scenes/</code>)</th>
+<th>main effect modules (<code>web/js/fx/</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1, 1b</td>
+<td>0 - 978</td>
+<td><code>tunnel.js</code></td>
+<td><code>grid.js</code>, <code>tables.js</code>,
+<code>blur.js</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>979 - 1302</td>
+<td><code>wipeout.js</code></td>
+<td><code>glow.js</code>, <code>inset.js</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>1303 - 1449</td>
+<td><code>contours.js</code></td>
+<td><code>triangles.js</code>, <code>palette.js</code>,
+<code>lyrics.js</code>, <code>inset.js</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>1450 - 1590</td>
+<td><code>photo.js</code> (also scene 12, variant 1)</td>
+<td><code>triangles.js</code>, <code>grain.js</code>,
+<code>blur.js</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>1591 - 1747</td>
+<td><code>breakdance.js</code></td>
+<td><code>../data/video.js</code> (the 4x4 DCT codec),
+<code>lyrics.js</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>1748 - 1878</td>
+<td><code>web.js</code></td>
+<td><code>glow.js</code>, <code>camera.js</code>,
+<code>flyingWords.js</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>1879 - 2010</td>
+<td><code>rings.js</code></td>
+<td><code>spikeBlob.js</code>, <code>sprites.js</code>,
+<code>grid.js</code></td>
+</tr>
+<tr>
+<td>8 - 10</td>
+<td>2011 - 2820</td>
+<td><code>heaven.js</code></td>
+<td><code>engine3d.js</code>, <code>fillers.js</code>,
+<code>metaballs.js</code>, <code>glow.js</code>,
+<code>camera.js</code></td>
+</tr>
+<tr>
+<td>11 - 13</td>
+<td>2821 - 3202</td>
+<td><code>heaven2.js</code></td>
+<td><code>spiralMesh.js</code>, <code>squares.js</code></td>
+</tr>
+<tr>
+<td>14 - 15</td>
+<td>3203 - 3547</td>
+<td><code>heaven3.js</code></td>
+<td><code>plasmaBall.js</code>, <code>flare.js</code>,
+<code>ballInside.js</code>, <code>wireTriangle.js</code></td>
+</tr>
+<tr>
+<td>16 - 18</td>
+<td>3548 - 3976</td>
+<td><code>heaven4.js</code></td>
+<td><code>rippleVideo.js</code> (the <code>PARANOID.LZW</code> face
+video, luma only), <code>fallingSquares.js</code>,
+<code>tunnelPlane.js</code></td>
+</tr>
+<tr>
+<td>19</td>
+<td>3977 - 4282</td>
+<td><code>office.js</code></td>
+<td><code>../data/video.js</code>, <code>lyrics.js</code>,
+<code>lyricsOrder.js</code></td>
+</tr>
+<tr>
+<td>20</td>
+<td>4283 - 5207</td>
+<td><code>finale.js</code></td>
+<td><code>blur.js</code>, <code>lyrics.js</code></td>
+</tr>
+</tbody>
+</table>
 </body>
 </html>

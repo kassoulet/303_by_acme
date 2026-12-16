@@ -159,7 +159,7 @@ which darkens it into the low entries of the palette.
 | `KETCHUP.PAK` | 607 681 | samples 48-90 of the module (beeps, beats, vic's voice): MPEG-1 Layer II, mono, 32 kHz, 2,430,720 samples |
 | `MUSTARD.PAK` | 1 040 260 | "packed library file" (starts with `ALEX`): the pictures and textures the code opens by name (`opening1.raw`, `303b.raw`, `wipeout.raw`, `phong.raw`, `sphere.raw`, `fontblur.raw`, `credits.raw`, `final.raw`, ...) |
 | `HARL.LZW`, `VS.LZW`, `ALEX.LZW` | 482 K, 314 K, 97 K | video sequences (LZW-compressed coefficient streams) |
-| `PARANOID.LZW` | 141 K | opened with `smalfont.raw`; contents not examined |
+| `PARANOID.LZW` | 141 K | the face video of scenes 16-18 (`web/js/fx/rippleVideo.js`, 0x114920/0x116970/0x116b34; the port uses its luma only) |
 | `303.NFO`, `FILE_ID.DIZ` | | credits, the story of the party |
 
 The files are dated April 1996 while the NFO says 6 April 97: one of the two clocks was wrong.
@@ -168,5 +168,28 @@ The files are dated April 1996 while the NFO says 6 April 97: one of the two clo
 
 The scene table and call counts come from a traced build of the recompile (`re/rc` output with a hook on every function entry), run over
 all 5207 frames; the asm was read in `re/rc/code.dis`; table contents come from the snapshot or from a memory dump of the recompile at a
-chosen frame. The figures are rendered from the recompile's frames by `figures/make_figures.py` (frames dumped with
-`node figures/dumpframes.mjs DIR`). How the port itself was made: `re/NOTES.md` and the README.
+chosen frame. The figures were rendered from the recompile's frames by `figures/make_figures.py`; `node figures/dumpframes.mjs DIR` now
+dumps the readable port's frames, which are the same on frames 0..5207. How the port itself was made: `re/NOTES.md` and the README.
+
+## 6. Where each scene lives in the port
+
+The player runs a readable JavaScript port (`web/js/`), one module per scene and per effect, each checked frame by frame against the
+original; the whole run 0..5207 is exact chained from frame 0 (README). The scene numbers below are this document's (section 2); the long
+C function 0x12e8e4 that draws scenes 8-18 is split in four modules at its own set-up/clean-up calls.
+
+| scenes (section 2) | frames | module (`web/js/scenes/`) | main effect modules (`web/js/fx/`) |
+|---|---|---|---|
+| 1, 1b | 0 - 978 | `tunnel.js` | `grid.js`, `tables.js`, `blur.js` |
+| 2 | 979 - 1302 | `wipeout.js` | `glow.js`, `inset.js` |
+| 3 | 1303 - 1449 | `contours.js` | `triangles.js`, `palette.js`, `lyrics.js`, `inset.js` |
+| 4 | 1450 - 1590 | `photo.js` (also scene 12, variant 1) | `triangles.js`, `grain.js`, `blur.js` |
+| 5 | 1591 - 1747 | `breakdance.js` | `../data/video.js` (the 4x4 DCT codec), `lyrics.js` |
+| 6 | 1748 - 1878 | `web.js` | `glow.js`, `camera.js`, `flyingWords.js` |
+| 7 | 1879 - 2010 | `rings.js` | `spikeBlob.js`, `sprites.js`, `grid.js` |
+| 8 - 10 | 2011 - 2820 | `heaven.js` | `engine3d.js`, `fillers.js`, `metaballs.js`, `glow.js`, `camera.js` |
+| 11 - 13 | 2821 - 3202 | `heaven2.js` | `spiralMesh.js`, `squares.js` |
+| 14 - 15 | 3203 - 3547 | `heaven3.js` | `plasmaBall.js`, `flare.js`, `ballInside.js`, `wireTriangle.js` |
+| 16 - 18 | 3548 - 3976 | `heaven4.js` | `rippleVideo.js` (the `PARANOID.LZW` face video, luma only), `fallingSquares.js`, `tunnelPlane.js` |
+| 19 | 3977 - 4282 | `office.js` | `../data/video.js`, `lyrics.js`, `lyricsOrder.js` |
+| 20 | 4283 - 5207 | `finale.js` | `blur.js`, `lyrics.js` |
+
