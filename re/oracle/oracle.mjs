@@ -1,5 +1,5 @@
 // re/oracle/oracle.mjs : the bit-exact static recompile (re/rc/js/acme.gen.mjs) as an *oracle* for the readable port.
-// Runs frames 1..N from the flip-0 snapshot exactly like web/recompile/core.mjs did, but every recompiled function can be hooked:
+// Runs frames 1..N from the flip-0 snapshot exactly like the former web player (web/recompile/core.mjs, removed at the cut-over) did, but every recompiled function can be hooked:
 //   O.hook(addr, fn)  fn() replaces the call; inside, O.orig(addr) runs the original body (with its ret), O.ret() pops the return
 //   address when the original is not run. Arguments/results: O.regs() / O.setRegs({...}). Memory: O.m8 (flat guest memory).
 // Used to diff ported routines stage by stage (substitute a port and check the frames stay exact) and to dump intermediate state.

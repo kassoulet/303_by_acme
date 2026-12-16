@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>303 - Acme, JS port</title>
-<meta name="description" content="303 (Acme, 1997), a DOS demo statically recompiled from x86 to JavaScript and played in the browser, bit-exact against the emulated original on all 5207 frames.">
+<meta name="description" content="303 (Acme, 1997), a DOS demo ported effect by effect to readable JavaScript and played in the browser, bit-exact against the emulated original on all 5208 captured frames.">
 <link rel="stylesheet" href="site.css">
 <style>
 body{display:flex;flex-direction:column;align-items:center;min-height:100vh;font-size:14px;line-height:1.4}
@@ -20,20 +20,19 @@ p.k{max-width:900px;opacity:.75;text-align:center;margin:0 16px 8px}:root:fullsc
 .gal img{aspect-ratio:4/3}
 </style></head><body>
 <nav class="site"><span class="brand">303</span><a class="on" href="index.html">Player</a><a href="about.html">The demo</a><a href="porting.html">How it was ported</a><a href="writeups/WRITEUP-effects.html">Effects write-up</a><a href="writeups/WRITEUP-asm.html">Asm write-up</a><a href="https://github.com/kassoulet/303_by_acme">Source</a></nav>
-<header class="top"><h1>303</h1><small>Acme - 1997 - DOS demo - every frame is computed live in your browser by a static recompile of the original 303.EXE (320x200, shown 4:3), music by libopenmpt</small></header>
-<p class="wip" style="border:1px solid #c90;padding:.5em .8em;margin:.8em 0"><b>Work in progress:</b> this player still runs a <i>mechanical translation</i> of the original machine code (one line of JavaScript per x86 instruction), not a real port. A readable JavaScript port, effect by effect, is being written and will replace it; the translation is kept only as a reference to check the port against.</p>
+<header class="top"><h1>303</h1><small>Acme - 1997 - DOS demo - every frame is computed live in your browser by a readable JavaScript port of 303.EXE (320x200, shown 4:3), music by libopenmpt</small></header>
 
 <div id="stage"><canvas id="c" width="320" height="200"></canvas><div id="go">Loading...</div></div>
-<div id="bar"><button id="pp" title="Space">Play</button><button id="b10">-10s</button><input id="seek" type="range" min="0" max="2449" step="1" value="0" aria-label="Seek"><button id="f10">+10s</button><span id="tm">0:00 / 4:04</span><button id="fs">Fullscreen</button><button id="rcb" title="show only the recorded video">Recompile on/off</button></div>
+<div id="bar"><button id="pp" title="Space">Play</button><button id="b10">-10s</button><input id="seek" type="range" min="0" max="2449" step="1" value="0" aria-label="Seek"><button id="f10">+10s</button><span id="tm">0:00 / 4:04</span><button id="fs">Fullscreen</button></div>
 <p class="k" id="rc"></p>
 <p class="k">Keys: <kbd>Space</kbd> = play/pause - <kbd>Left</kbd>/<kbd>Right</kbd> = -/+5 s (<kbd>Shift</kbd> = 10 s) - <kbd>Home</kbd>/<kbd>End</kbd> - <kbd>F</kbd> = fullscreen - <kbd>M</kbd> = mute. <code>?off=SECONDS</code> shifts the picture against the music, <code>?t=SECONDS</code> opens at a time.</p>
 
 <section class="sec" id="what"><h2>What you are watching</h2>
-<p><b>303</b> is a four-minute demo for DOS by <b>Acme</b> (code statix, music and voice vic, graphics AAP, breakdancing Harlequin), finished "10 minutes before the demo compo, 4 hours after the deadline" of the x97 party in April 1997 (<a href="about.html">more about the original</a>). Nothing here re-implements its effects: the x86 machine code of <code>303.EXE</code> was translated instruction by instruction into JavaScript, and that program runs in a Web Worker, starting from a memory snapshot taken after the demo's loading phase. Its pixels were compared byte for byte with frames captured from the original running in an emulator (<a href="porting.html">how it was done</a>).</p>
+<p><b>303</b> is a four-minute demo for DOS by <b>Acme</b> (code statix, music and voice vic, graphics AAP, breakdancing Harlequin), finished "10 minutes before the demo compo, 4 hours after the deadline" of the x97 party in April 1997 (<a href="about.html">more about the original</a>). Every effect was reverse engineered from <code>303.EXE</code> and rewritten as readable JavaScript, one module per scene and effect (<code>js/scenes/</code>, <code>js/fx/</code>); the port runs in a Web Worker from the first frame, reading the demo's own data files. Its pixels and palette were compared byte for byte with frames captured from the original running in an emulator (<a href="porting.html">how it was done</a>).</p>
 <table><tr><th>frames</th><th>result against the emulated original</th></tr>
-<tr><td>1 .. 5207</td><td><b>exact</b>: 0 differing pixels, every frame to the end of the demo</td></tr>
-<tr><td>0</td><td>the snapshot frame, shown from the recorded video</td></tr></table>
-<p>The worker computes from the start of the demo; until the frame for the current time exists, the player shows the same moment from a <b>lossy video</b> of the emulator capture (the line under the player says which one is on screen, and the <i>Recompile on/off</i> button forces the video). Computed frames are kept compressed in memory, so seeking back is instant and exact. The picture is 320x200 with the non-square pixels of VGA mode 13h, shown at <b>4:3</b>. The music is the demo's own PolyTracker module plus its MPEG-compressed vocal samples, played by libopenmpt, not by the original MIDAS player; the picture follows the music position the demo itself read at each frame.</p>
+<tr><td>0 .. 5207</td><td><b>exact</b>: 0 differing pixels and palette entries, the whole captured run, computed in one chained run from frame 0</td></tr>
+<tr><td>5208 .. 5352</td><td>not verifiable: the capture stops while the last scene is still fading out; the port finishes the fade at 3 timer ticks per frame (an assumption)</td></tr></table>
+<p>The worker runs much faster than real time (about 5 ms a frame on a desktop); until the frame for the current time exists, the player keeps the last frame it has (the line under the player says so). Computed frames are kept compressed in memory, so seeking back is instant and exact. The picture is 320x200 with the non-square pixels of VGA mode 13h, shown at <b>4:3</b>. The music is the demo's own PolyTracker module plus its MPEG-compressed vocal samples, played by libopenmpt, not by the original MIDAS player; the picture follows the music position the demo itself read at each frame.</p>
 </section>
 
 <section class="sec" id="gallery"><h2>Scenes</h2>
@@ -64,7 +63,7 @@ p.k{max-width:900px;opacity:.75;text-align:center;margin:0 16px 8px}:root:fullsc
 <section class="sec" id="more"><h2>Read more</h2>
 <div class="cards">
 <a class="card" href="about.html"><b>The original demo</b><span>303, its credits, its NFO, its files, and how it is built: Watcom C, hand-written asm, MIDAS with "vocal extensions".</span></a>
-<a class="card" href="porting.html"><b>How it was ported</b><span>LE loading, Unicorn emulation, flip-locked golden frames, the x86 to JS static recompiler, the player.</span></a>
+<a class="card" href="porting.html"><b>How it was ported</b><span>LE loading, Unicorn emulation, flip-locked golden frames, a static recompile as the reference, and the readable port checked against it.</span></a>
 <a class="card" href="writeups/WRITEUP-effects.html"><b>Effects write-up</b><span>The 20 scenes and how they are drawn.</span></a>
 <a class="card" href="writeups/WRITEUP-asm.html"><b>Asm write-up</b><span>A 4x4 DCT video codec with Bayer dithering, two texture coordinates in one register, three-pixel adds, and more.</span></a>
 </div></section>
@@ -75,4 +74,4 @@ document.querySelectorAll('.gal a[data-t]').forEach(a => a.addEventListener('cli
   if (typeof window.seekTo !== 'function') return; e.preventDefault(); window.seekTo(+a.dataset.t);
   document.getElementById('stage').scrollIntoView({ behavior: 'smooth', block: 'center' }); }));
 </script>
-<script type="module" src="main.js"></script></body></html>
+<script type="module" src="js/player.js"></script></body></html>

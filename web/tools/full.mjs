@@ -11,10 +11,10 @@ const send = (method, params = {}) => new Promise(r => { const i = ++id; pend.se
 const ev = async e => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
 await send('Runtime.enable'); await send('Page.enable'); await send('Performance.enable'); await send('Page.navigate', { url });
 for (let i = 0; i < 80; i++) { await sleep(500); if (await ev('window.demoReady')) break; }
-const N = await ev('RC.mt.length-1'), t0 = Date.now(); let last = 0;
+const N = await ev('window.lastFrame()'), t0 = Date.now(); let last = 0;
 console.log('phase 1: compute', N, 'frames');
-while ((await ev('RC.n')) < N && (Date.now() - t0) / 1000 < MAX) { await sleep(10000); const n = await ev('RC.n'), mb = await ev('RC.bytes/1048576'), heap = (await send('Performance.getMetrics')).result.metrics.find(m => m.name === 'JSHeapUsedSize').value / 1048576; console.log(((Date.now() - t0) / 1000).toFixed(0) + 's frames', n, 'speed', ((n - last) / 10).toFixed(1), 'fps', 'compressed MB', mb.toFixed(0), 'main heap MB', heap.toFixed(0)); last = n; }
-const n = await ev('RC.n'); console.log('computed', n, 'in', ((Date.now() - t0) / 1000).toFixed(0), 's');
+while ((await ev('F.n')) < N && (Date.now() - t0) / 1000 < MAX) { await sleep(10000); const n = await ev('F.n'), mb = await ev('F.bytes/1048576'), heap = (await send('Performance.getMetrics')).result.metrics.find(m => m.name === 'JSHeapUsedSize').value / 1048576; console.log(((Date.now() - t0) / 1000).toFixed(0) + 's frames', n, 'speed', ((n - last) / 10).toFixed(1), 'fps', 'compressed MB', mb.toFixed(0), 'main heap MB', heap.toFixed(0)); last = n; }
+const n = await ev('F.n'); console.log('computed', n, 'in', ((Date.now() - t0) / 1000).toFixed(0), 's');
 console.log('phase 2: seek/pause/4:3');
 const r = JSON.parse(await ev("JSON.stringify(document.getElementById('c').getBoundingClientRect())")); console.log('canvas', r.width.toFixed(0), 'x', r.height.toFixed(0), 'aspect', (r.width / r.height).toFixed(3), '(want 1.333)');
 let okc = 0, bad = 0; const hs = new Set();

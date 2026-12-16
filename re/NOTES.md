@@ -82,3 +82,34 @@ Web: `web/recompile/` = x86rt, dos, acme.gen.mjs (copy of re/rc/js, regenerate w
 - Frames 2294-2820 (heaven.js): the chained divergence from 2295 was the camera handoff (scene 6's chase camera state is inherited); now one shared camera on `d` (`demoCamera`), turn rate/damping read from it ([0x157d80]/[0x157d7c]; sub-scene 4 sets damping 0.6 and turn x0.2; 0x12e438 compares saved damping with itself, so it stays 0.6). Frames 2367-2424 (wire palette): 0x123170 tests [0x157d74] per triangle and calls 0x123118 (0x11f88b black triangle, then three glow edges) instead of 0x11e223. Gold spheres = metaballs (`fx/metaballs.js`: marching cubes 0x125d00 with the 256-case table at 0x1532a4, per-cube triangles 0x123a3c, edge offsets 0x1236c4).
 - Frames 2821-3202 (`scenes/heaven2.js`, 382/382 standalone): icosa.dat parts each with its own matrix, shifted one slot per frame (trailing spiral), wireframe glow (style 0) then env-mapped (style 1, reads 6801 texels past sphere.raw's slot: heap slot positions must match the original); squares = 256 lattice points as glow squares. `fx/camera.js` axisRotation was 1 ulp off (x*y is stored as float32 before *(1-cos)): 5 frames differed (3126, 3133, 3134, 3167, 3191) until fixed; scene 6 is exact either way. 0x12b908's mallocs have swapped sizes (vertices nf*56, faces nv*28; harmless).
 - Chained, the photo of vic (2932-3076) first differed by ~18 600 px/frame: scene 7's tick also advances the blob clock 0x19c474 (+4/tick from 0), which the photo reads; fixed (rings.js uses d.blobClock). **`porttest` frames 0..3202: 3203 exact, 0 differing.**
+
+## Session (2026-12-14, recorded 2026-12-16): 3D block 3203-3976, whole demo chained
+(From the commit messages of that day, which this log had not caught up with.)
+- Frames 3203-3547 (`scenes/heaven3.js`, mid-scene dump m3203: 345/345 standalone): `fx/plasmaBall.js` (0x128100, 0x127958, 0x11c302 spans with one
+  32-bit u/v accumulator, 0x11c37f), `fx/flare.js` (0x128330, polar table 0x1c1e9c, integer atan 0x110328; start-up tables equal to the oracle's),
+  `fx/ballInside.js` (0x12902c), `fx/wireTriangle.js` (0x123118). Chained (commit cea3335): heaven.js keeps the pictures, palettes, mesh buffers and
+  callbacks heaven3 needs on the shared state -> `porttest` frames 0..3547 exact.
+- Scenes 19 and 20 put in the script; the finale's negative amount is the sung words' flash (0x2473b0, `d.lyrics.flash`).
+- Frames 3548-3976 (`scenes/heaven4.js`, 429/429 standalone from m3548): `fx/rippleVideo.js` (0x114920, 0x116970, 0x116b34: PARANOID.LZW, luma only),
+  `fx/fallingSquares.js` (0x128c64, both-sided quads 0x1287c4), `fx/tunnelPlane.js` (0x1276f8, 0x128aa0).
+  **`node web/tools/porttest.mjs 0 5207` -> 5208 frames exact, 0 differing (pixels + DAC), 3.8 ms/frame.**
+
+## Session (2026-12-16): cut-over - the site runs the readable port
+- Player: `web/js/worker.js` runs `Demo.frames()` from frame 0 and posts frame + DAC; `web/js/player.js` keeps them deflate-compressed, inflates a
+  window around the playhead, maps music time -> frame with `assets/mt.json` (moved from `web/recompile/mt.json`, identical to `re/oracle/mt.json`),
+  past the module end with the demo's ticks / 70 s. A seek ahead of the worker keeps the last computed frame (no video fallback any more).
+- Removed from `web/`: `recompile/` (acme.gen.mjs, x86rt.mjs, core/dos/worker, snapshot, sched), `main.js`, `assets/video.webm` (VP9 of the capture),
+  `assets/pals.bin`, `assets/index.json`, `tools/rctest.mjs`, `tools/mkrc.py`. The five data files moved to `web/data/` (byte-identical to the
+  originals). `grep -rE 'gen.mjs|x86rt' web/` outside `web/tools/` is empty. `full.mjs` (Chrome) adapted to `F`/`lastFrame()`, not run (no Chrome).
+- `web/tools/fftest.mjs` rewritten: serves `web/` itself, checks the pages, no recompile shipped, 4:3, the worker computes the whole demo, play,
+  pause, audio position, and 11 seeks with the canvas compared to the same frame of the port rendered in node.
+  Run: worker 0..5352 in 32 s (5.5 ms/frame), 149 MB compressed; canvas 777x582; seeks to 0.5/3/31.76/77.34/114.73/160.72/196.87/220.47/243.28/
+  246.5/60 s -> frames 0/17/600/1650/2200/3000/3650/4170/5000/5076/1355, each 0 differing bytes; 0 console errors.
+- `node web/tools/perf.mjs` (node): 5353 frames in 26.9 s; per scene tunnel 5.37, wipeout 4.80, contours 9.83, photo 3.51, breakdance 5.85,
+  web 9.29, rings 8.55, heaven 6.90, heaven2 4.47, heaven3 4.76, heaven4 6.62, office 4.81, finale 1.54 ms/frame; worst frames 98-101 ms at set-ups.
+- README, index.html, porting.html rewritten for the port (the recompile is described as the offline oracle); WRITEUP-asm's snapshot path now
+  `re/oracle/snap.bin` (byte-identical to the removed `web/recompile/snap.bin`).
+- Re-measured at the cut-over from a fresh capture (`/tmp` had been wiped): `python3 re/gold2.py /tmp/acme303-agent/gold` -> `FRAMES 5208 nested []`;
+  `node re/oracle/mkpals.mjs` -> `frames exact 5207 differing 0`; `node web/tools/porttest.mjs 0 5207` -> `frames 0 .. 5208 exact 5208 differing 0`
+  (2.0 ms/frame). `figures/dumpframes.mjs` now runs the port (5353 frames, ~30 s) instead of the removed web recompile; `make_figures.py` reads
+  `web/assets/mt.json`; not re-run (the thumbnails come from frames that are identical on 0..5207).

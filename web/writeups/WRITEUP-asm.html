@@ -119,9 +119,9 @@ lives at 0x110000-0x147000 and data from 0x150000. Listings are cut from
 <code>re/rc/code.dis</code>
 (<code>objdump -D -M intel --adjust-vma=0x110000</code> of the code
 object after fixups); constants and table contents were read from the
-snapshot <code>web/recompile/snap.bin</code> or from a memory dump of
-the recompile at the frame named. Watcom register convention for the C
-side: arguments in EAX, EDX, EBX, ECX, then the stack.</p>
+snapshot <code>re/oracle/snap.bin</code> or from a memory dump of the
+recompile at the frame named. Watcom register convention for the C side:
+arguments in EAX, EDX, EBX, ECX, then the stack.</p>
 <p>The program is Watcom C (the scenes, the 3D engine, the loaders) plus
 a block of <strong>hand-written assembly</strong> at 0x11b648-0x122bd0:
 every function there starts at an odd address and with

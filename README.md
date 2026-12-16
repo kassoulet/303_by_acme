@@ -1,62 +1,79 @@
 # 303 (Acme, 1997) - reverse engineering + bit-exact web port
 
-> **Work in progress:** the web player still runs a *mechanical translation* of the original machine code (static recompile, one JS line per x86 instruction), which is not a real port. A readable JavaScript port, effect by effect, is being written and will replace it; the recompile stays in `re/` only as a reference to diff the port against.
-
 DOS demo `303.EXE` (Watcom C 32-bit in a LE executable with a DOS/4GW-style stub, hand-written asm for the pixel work, MIDAS with statix'
-PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown 4:3**). The originals (EXE, PAK, LZW, NFO) are untracked and untouched.
+PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown 4:3**). The originals (EXE, PAK, LZW, NFO) are untracked and untouched
+at the top of the repo; `web/data/` ships copies of the five data files the port reads (`MUSTARD.PAK`, `HARL.LZW`, `VS.LZW`, `ALEX.LZW`, `PARANOID.LZW`, byte-identical).
 
-**The port is a static recompile.** The whole code object of `303.EXE` is translated instruction by instruction to JavaScript (`re/rc/x86js.py` -> `web/recompile/acme.gen.mjs`) and runs in a Web Worker from a memory snapshot taken at the demo's first flip. No effect is re-implemented by hand. A lossy VP9 video of frames recorded from the emulated original (`web/assets/video.webm`) is kept **only as a fallback**, shown where the worker has not computed the frame yet (start of the demo, seeks ahead of the worker). Long-form log: `re/NOTES.md`.
+**The player runs a readable JavaScript port** (`web/js/`): one module per scene (`scenes/`) and per effect (`fx/`), data readers in `data/`, the
+scene script and tick loop in `demo.js`, written from the original code (addresses in the comments), no CPU emulation and no recompiled code in `web/`.
+A static recompile of the whole program (`re/rc/`, `re/oracle/`), bit-exact against the emulator, is kept offline as the oracle the port was diffed
+against. Long-form log: `re/NOTES.md`.
 
-## What is exact
-- **Frames 1..5207 (the whole demo after the snapshot, ~2 s to 245 s of module time) are bit-exact (0 differing pixels) against a Unicorn golden** (`re/gold2.py`). Check: `python3 re/gold2.py OUTDIR` (~5 min on an idle machine, Unicorn), then `node web/tools/rctest.mjs OUTDIR` -> `exact 5207 differing 0` (or `T0=4 NOLAG=1 node re/rc/run.mjs OUTDIR/k0 OUTDIR 5207`). Frame 0 is the snapshot itself; the player shows it from the video. Re-verified on 2026-12-03 with a fresh `gold2.py` capture: `exact 5207 differing 0 first bad -1`, and the frames dumped by `figures/dumpframes.mjs` (used for the figures) are identical to that golden too.
-- **The golden is flip-locked, not real timing:** the timer ISR is delivered only right after each flip returns (`re/ticks.json` = ticks per frame, taken from an earlier free-running capture), each ISR run to completion. It is a valid run of the demo under that tick schedule, not necessarily what a real PC timer interrupt would interleave mid-frame, and the recompile is exact against *this* reference only. The tick count per frame fixes animation speed, so the timing is as faithful as that schedule.
-- **Browser = node:** `FRAMES=DIR node web/tools/fftest.mjs URL` compares the player's canvas, after a seek, with the frames written by `node figures/dumpframes.mjs DIR` (same recompile under node): 0 differing bytes on every frame checked (headless Firefox, 4 frames per run).
-- **Not exact / not verified:** the audio (see Known limits); the fallback video (lossy); x87 runs in 64-bit extended precision in the original while the runtime computes in doubles rounded to 53 bits (`R.setPC53(true)`); exactness is verified on every frame here, but a host whose `Math.sin/cos/atan/sqrt` (natives for the Watcom wrappers) differ could drift.
+## What is exact / what is not
+- **Frames 0..5207 (the whole captured run) are bit-exact, pixels and VGA palette, in one chained run from frame 0** against the flip-locked Unicorn
+  golden. Check: `python3 re/gold2.py /tmp/acme303-agent/gold` (Unicorn, minutes), `node re/oracle/mkpals.mjs` (the oracle's per-frame palettes,
+  also checks the recompile against the golden), then `node web/tools/porttest.mjs 0 5207` -> `exact 5208 differing 0`
+  (re-measured 2026-12-16 from a fresh capture: `gold2.py` `FRAMES 5208 nested []`, `mkpals.mjs` `frames exact 5207 differing 0`, port 2.0 ms/frame).
+- **Frames 5208..5352 are not verifiable**: the capture stops at flip 5207 while the last scene's fade is still running (level 4364 falling 10/tick);
+  the port finishes it with a synthetic 3 ticks per frame (`Timeline.SYNTHETIC_TICKS`), an assumption, so the last scene ends at frame 5352.
+- **The golden is flip-locked, not real timing:** the timer ISR is delivered only right after each flip returns (`re/ticks.json` = ticks per frame,
+  taken from an earlier free-running capture), each ISR run to completion. It is one valid run of the demo under that tick schedule, not necessarily
+  what a real PC timer interrupt would interleave mid-frame; the port is exact against *this* reference. The ticks per frame are shipped in
+  `web/assets/timeline.json` and drive the port.
+- **Browser = node:** `node web/tools/fftest.mjs` (headless Firefox, serves `web/` itself) lets the worker compute the whole demo, then seeks to 11 times
+  and compares the canvas with the same port frame rendered in node: **23/23 checks pass** (2026-12-16), each of the 11 seeks (frames 0, 17, 600, 1650,
+  2200, 3000, 3650, 4170, 5000, 5076, 1355) **0 differing bytes**, the worker computed frames 0..5352 in 28-32 s, 0 console errors.
+- **Speed:** `node web/tools/perf.mjs` (node, one machine, not idle-controlled) - 5353 frames in 26.9 s; per scene 1.5 (finale) to 9.8 ms/frame
+  (contours), worst single frames 98-101 ms at scene set-ups (frames 0 and 2011). In Firefox the worker took 32 s for the whole demo (5.5 ms/frame),
+  far ahead of the 40 ms a frame needs; a slower machine than this one was not tried.
+- **Not exact / not verified:** the audio (see Known limits); timing on a real PC (see the flip-locked golden above); Chrome (`full.mjs`, `shot.mjs`
+  need `google-chrome`, not on this machine; they were adapted to the new player but not run).
 
-## Readable port (in progress, not used by the player yet)
-`web/js/` is the real port: one module per scene (`scenes/`) and per effect (`fx/`, `data/`), written from the original code (addresses in the comments), no CPU emulation. The player does **not** use it yet; it still runs the recompile above. Verification (node, against the Unicorn golden of `re/gold2.py` and the oracle's per-frame DAC from `re/oracle/mkpals.mjs`):
+## The readable port, per scene
+All chained from frame 0 (`porttest.mjs`, pixels + DAC). Standalone checks of single scenes from the original's state at their first frame:
+`node web/tools/scenetest.mjs` with `re/oracle/scenestate.mjs` dumps (see NOTES).
 
-| frames | scene | module | measured |
-|---|---|---|---|
-| 0-978 | 1, opening tunnel | `scenes/tunnel.js` | chained from frame 0 |
-| 979-1302 | 2, line fans, rings, string art, inset | `scenes/wipeout.js` | chained |
-| 1303-1449 | 3, spiked blob, sung words | `scenes/contours.js` | chained |
-| 1450-1590 | 4, photo + blob | `scenes/photo.js` | chained |
-| 1591-1747 | 5, breakdancer video | `scenes/breakdance.js` | chained |
-| 1748-1878 | 6, line web + flying words | `scenes/web.js` | chained |
-| 1879-2010 | 7, blob pictures as sprites down a tube | `scenes/rings.js` | chained |
-| 2011-3976 | 8-18 (0x12e8e4, 3D engine) | `scenes/heaven.js` (partial) | chained up to 2293 (sub-scenes 1-3): `node web/tools/porttest.mjs` -> frames 0..2293 2294 exact, 0 differing (pixels + DAC), then stops (sub-scene 4 on, 2294-3976, not ported) |
-| 3977-4282 | 19, office video | `scenes/office.js` | standalone only: 306/306 exact |
-| 4283-5207 | 20, icon wall, TB-303 | `scenes/finale.js` | standalone only: 925/925 exact |
-
-"Standalone" = the scene starts from the original's state at its first frame (`re/oracle/scenestate.mjs` dump mapped by `Demo.restore` plus `web/tools/restore/<scene>.mjs` for inherited globals), so it is exact given that state; chaining it needs the scenes before it. Not measured yet: the browser, ms/frame per scene on an idle machine (node runs here: 0.5-5 ms/frame), the end of the last scene past frame 5207 (the capture stops there with the fade still running; it needs ticks that were never recorded).
-
-## Site and write-ups (`web/`, published by `.github/workflows/pages.yml`)
-- `web/index.html` player + scene gallery, `web/about.html` (the original: credits, NFO, files, how it is built), `web/porting.html` (how it was ported), `web/site.css` (same look as the kkowboy port).
-- `WRITEUP-asm.md` (the best asm tricks: a 4x4-DCT video codec with Bayer dithering, two texture coordinates in one register, SWAR into 64 KB colour tables, a width-independent box blur with self-modifying stride, three-pixel glow-line adds, one-branch saturating grain, affine span step tables, ...) and `WRITEUP-effects.md` (the 20 scenes, frame ranges from a traced run, how they are drawn). HTML in `web/writeups/`, generated by `../tools/mkwriteups.sh . web` (re-run after editing the .md files).
-- Figures and gallery thumbnails: `node figures/dumpframes.mjs DIR` (frames of the recompile, ~3 min idle) then `~/venv/bin/python figures/make_figures.py DIR` -> `figures/*.png`, `web/assets/g*.webp`.
+| frames | scene | module |
+|---|---|---|
+| 0-978 | 1, opening tunnel | `scenes/tunnel.js` |
+| 979-1302 | 2, line fans, rings, string art, inset | `scenes/wipeout.js` |
+| 1303-1449 | 3, spiked blob, sung words | `scenes/contours.js` |
+| 1450-1590 | 4, photo + blob | `scenes/photo.js` |
+| 1591-1747 | 5, breakdancer video | `scenes/breakdance.js` |
+| 1748-1878 | 6, line web + flying words | `scenes/web.js` |
+| 1879-2010 | 7, blob pictures as sprites down a tube | `scenes/rings.js` |
+| 2011-2820 | 8-12 (0x12e8e4 + 3D engine): string art, chrome face, wire mesh, gold metaballs | `scenes/heaven.js` |
+| 2821-3202 | 13-14: icosahedron spirals, photo of vic | `scenes/heaven2.js` |
+| 3203-3547 | 15-16: metaballs + plasma ball, flare, phong sheet | `scenes/heaven3.js` |
+| 3548-3976 | 17-18: face video with inset, tunnel, falling squares | `scenes/heaven4.js` |
+| 3977-4282 | 19, office video | `scenes/office.js` |
+| 4283-5207 (5352) | 20, icon wall, TB-303 | `scenes/finale.js` |
 
 ## Player (`web/`)
-`cd web && python3 -m http.server`. The worker (`web/recompile/worker.js`, `core.mjs`) runs frames 1..5207 from the flip-0 snapshot (`snap.{json,bin}`), injecting the MIDAS timer ISR `sched.json` times after each flip, and reads the demo's `.lzw` files and `MUSTARD.PAK` through an emulated DOS int 21h (`web/recompile/data/`). Frames are kept in the tab **deflate-compressed** (`CompressionStream`, 147 MB for 5207 frames instead of 333 MB; main-thread JS heap ~2 MB) and only a window around the playhead (-8..+80 frames) is inflated; the worker's flat 128 MB x86 memory comes on top. Nothing is evicted, so seek stays exact over the whole computed range with no checkpoints; where a frame is not computed yet, the video fills in. Pause, seek (slider, +-5/10 s keys, Home/End), fullscreen, mute, `?t=SECONDS`, `?off=SECONDS` (picture vs music), a "Recompile on/off" button (forces the video).
-- Frame <-> music time, and the fallback video: `re/gold.py` hooks the demo's flip (memcpy of 64000 bytes to 0xA0000) under the 70 Hz virtual-clock emulator (`re/emucore.py`, `re/tick.py`) and records frame + palette + tick + MIDAS play position (order `[0x19b84c]`, row `[0x19b850]`, as filled by the ISR callback at 0x133af). `web/tools/pack.py` converts each flip's (order,row) to module seconds with libopenmpt (`web/tools/modtime.py`, ctypes), adds sub-row time from the 70 Hz ticks, resamples to 25 fps **on the module timeline** and encodes `web/assets/video.webm` (VP9, crf 38, **lossy**, ~18 MB; the raw frames are 5208 x 64000 B and dithered noise does not compress losslessly below ~150 MB).
+`cd web && python3 -m http.server`. `web/js/worker.js` runs the port (`Demo.frames()`) from frame 0 and posts every frame (320x200 indices + the 6-bit
+DAC). `web/js/player.js` keeps them **deflate-compressed** (`CompressionStream`, ~149 MB for the 5353 frames instead of 343 MB) and inflates a window
+around the playhead, so a seek to any computed frame is immediate and exact; a seek ahead of the worker keeps the last computed frame on screen until
+the worker gets there (the line under the player says so). Pause, seek (slider, +-5/10 s keys, Home/End), fullscreen, mute, `?t=SECONDS`,
+`?off=SECONDS` (picture vs music). Frame k is shown at module time `mt[k]` (`web/assets/mt.json`: the song position the demo itself read at that flip,
+order/row + tick interpolation through libopenmpt); after the module ends (frame 5036 on) the picture clock runs on the demo's own ticks / 70 s.
 - Music: `GARLIC.PAK` is a bare PolyTracker PTM (30 channels, 37 orders, 90 samples), played with libopenmpt (chiptune3 worklet, `web/vendor`), 244.87 s. **Its samples 48-90 (bleeps, heartbeat, beats and the sampled voice, 43 samples, 2,430,720 bytes, c4spd 22050) are not in that file**: their sample offsets are 0..2430720, i.e. a separate bank, `KETCHUP.PAK` = MPEG-1 Layer II mono 32 kHz 64 kbit (2110 frames x 1152 = exactly 2,430,720 samples). The demo ("Vocal extensions by statix") only unpacks it for a real sound card; under `-n` (nosound, what the emulator ran) it never opens ketchup.pak. The first web version played the bare PTM, so libopenmpt read those offsets out of the file head (header/pattern bytes played as **noise** for samples 48-64) or past EOF (silence for 65-90): 536 of 6914 note triggers were wrong. `web/tools/mkmusic.py` now decodes KETCHUP.PAK with ffmpeg, keeps the top 8 bits (the PTM sample type is 8-bit delta PCM) and appends it to GARLIC.PAK, re-pointing only those 43 sample offsets (everything else byte-identical) -> `web/assets/music.ptm` (3.1 MB).
 
-Tests (headless):
-- `node web/tools/full.mjs URL` and `node web/tools/shot.mjs URL t1,t2 PREFIX`: Chrome over CDP (need `google-chrome`). Earlier run (12-core machine, load ~1-4): the worker computed the whole demo in ~190 s (17-90 frames/s, mean ~27; node alone 163 s); 15 seeks over 0:01 ... 4:04, forwards and backwards, each showed exactly the frame the time maps to; pause froze clock and frame; canvas 4:3 (781x585); playing after a seek starts at the seek position; the module position reported by the worklet stayed within ~0.01 s of the picture clock over 10 s at 2:33.
-- `node web/tools/fftest.mjs URL [SECONDS]`: Firefox over WebDriver BiDi, for machines without Chrome (snap Firefox: the profile is created under `~/snap/firefox/common`). Checks the four site pages (images, local links), the player (4:3 canvas, worker progress, play, pause, 7 seeks to computed and not-yet-computed times, console errors) and, with `FRAMES=DIR`, the canvas pixels. Run of 2026-12-03 (no google-chrome on that machine, load average 20-30 from other jobs): all checks passed, canvas = node frames on frames 17, 54, 81, 161; the worker made 8-10 frames/s under that load.
 
-## Cold start: could the video become optional? (measured 2026-12-03, not concluded)
-To play from a cold start without the video, the worker must have frame k ready by music time mt[k] for every k: start delay = max_k (compute(k) - (mt[k] - mt[1])). Measured with node over all 5207 frames, but on a machine with load average 20-30 from other jobs (12 threads): wall 627 s (120 ms/frame), process CPU 434 s (83 ms/frame), versus 163 s for the same run on the idle machine earlier. With that contention, the required start delay is 385 s (wall) / 192 s (CPU): far from real time, so these numbers say nothing definite about an idle machine. Per-scene CPU cost relative to music time in that run: scenes at 1:34-1:45 (rings, 1780 triangles/frame), 0:56-1:07 and 1:50-2:11 cost 2.4-2.6x their duration, the end scene (3:42-4:05) 1.0x; i.e. the cost is uneven by a factor ~2.6. *If* the idle total of 163 s kept the same per-scene shape, the cold-start delay would be ~2 s (worst 50-frame window 1.9x real time at frame ~2126, absorbed by the lead built earlier); that is an extrapolation, not a measurement. The Chrome run above (worker ~190 s, behind the music for the first ~25 s) is the only browser measurement. Next step: re-run `node figures/dumpframes.mjs` / `full.mjs` on an idle machine; if the delay stays at a few seconds, the player could hold Play until the worker is that far ahead and drop the video (18 MB).
+## Site and write-ups (`web/`, published by `.github/workflows/pages.yml`)
+- `web/index.html` player + scene gallery, `web/about.html` (the original), `web/porting.html` (how it was ported), `web/site.css`.
+- `WRITEUP-asm.md` and `WRITEUP-effects.md`; HTML in `web/writeups/`, generated by `../tools/mkwriteups.sh . web`.
+- Figures and gallery thumbnails: `node figures/dumpframes.mjs DIR` (frames of the readable port, ~30 s)
+  then `~/venv/bin/python figures/make_figures.py DIR` -> `figures/*.png`, `web/assets/g*.webp`.
 
 ## Known limits
 - **Audio, what was checked objectively (nobody has listened to it):** (1) the music file is the one the demo opens (`OPEN garlic.pak` in the emulator), unmodified apart from the vocal offsets above; (2) the browser's libopenmpt (wasm 0.8.9) renders sample-identical to desktop libopenmpt 0.8.4 (rms diff 2e-7; the worklet's amiga-resampler flag changes nothing for PTM); (3) tempo/timing: libopenmpt's module time equals the demo's own clock (ticks at 70 Hz, `re/ticks.json`) + 2.07 s within +-0.07 s over flips 0..5045 (fit slope 0.9975 over the whole run), so tempo/speed/row timing agree with MIDAS, and the demo never seeks, restarts or fades the module (it starts it once at order 0); after flip ~5046 the demo's order runs past the song end (module time clamped at 244.8 s); (4) offline render: 244.7 s, peak 1.48 (float) with the vocals, 0.06% of samples above 1.0, so the player gain is now 0.65. **Not verifiable without ears / a sound card:** the vocal level and exact decode (ffmpeg's MP2 decoder and top-8-bit truncation stand in for the demo's own decoder, vocal.ASM, whose output scaling was not compared), MIDAS' own mixer (volume/panning/interpolation) vs libopenmpt (the demo ran with the no-sound device, so there is no reference PCM), the 22050 Hz c4spd of the voice samples (the patterns trigger them at C-4 and F#-4; F#-4 gives ~31.2 kHz, close to the 32 kHz source), and the MIDAS-vs-sound-card latency (`?off=SECONDS`).
 - **Sync is now tied to the music position the demo itself used** (order/row read from MIDAS state at each flip), accurate to about one row (~100 ms) plus tick interpolation. Not verified by ear; MIDAS' position may lead what a sound card would output by its buffer length, so `?off=SECONDS` is still there. 68 of 5208 flips had a position that stepped backwards (clamped).
-- The fallback video is lossy VP9 (crf 38), not the exact emulator pixels (`re/gold.py` output is exact; `pack.py` takes a CRF argument). It is only shown where the recompile has no frame yet.
 - Only the `-n` (no sound) run was captured; the vocal unpacker, the sound-card paths and the `-v`/`-p` options are not exercised.
 
-## Static recompile, details
-The web player runs frames 1..5207 live in a worker (`web/recompile/`, test: `node web/tools/rctest.mjs GOLDEN_DIR` -> `exact 5207 differing 0`, re-run after the CRT instruction additions below). `web/recompile/data/` holds the demo's `.lzw` files and MUSTARD.PAK, read through the emulated DOS int 21h.
-**Audio (Chrome run):** libopenmpt (chiptune3 worklet) plays in headless Chrome and its reported module position stays within ~0.01 s of the picture clock over 10 s of play at 2:33 (the picture clock is slaved to the module position, minus `outputLatency`). Frame <-> module time comes from the demo's own order/row at each flip (`mt.json`), so sync is as good as that mapping; it was **not listened to** (no audio device), and the MIDAS-vs-libopenmpt tempo/row offset can only be judged by ear (`?off=SECONDS`).
-CRT instructions that used to throw when reached (`retf`, `repz cmps`, `loop`, prefix-as-mnemonic `ds mov`, segment moves) are now recompiled (`re/rc/x86js.py`, 0 unhandled functions; none is executed in this run, output unchanged and still 5207/5207 exact).
 
-Remaining caveats: x87 runs with the extended-precision control word in the original; the runtime computes in doubles with 53-bit rounding (`R.setPC53(true)`), which is not the same arithmetic but reproduces every frame here; any host difference in `Math.sin/cos/atan/sqrt` (natives for the Watcom fsin/fcos/fpatan/sqrt wrappers) would show up as drift. The demo patches one instruction of its own code (0x11c9d4 writes the stride immediate at 0x11c9c6); the recompile bakes the original immediate in, correct only because every call site writes the value already there (320). The earlier claim that the golden breaks down at frame 968 because of ISR-callback flips was a Unicorn artifact (see re/NOTES.md).
+## The static recompile (offline oracle, `re/`)
+`re/rc/x86js.py` translates the code object instruction by instruction to JavaScript (`re/rc/js/acme.gen.mjs`); `re/oracle/oracle.mjs` runs it from the
+flip-0 snapshot with hooks on every recompiled function, and it is bit-exact against the golden on frames 1..5207 (`node re/oracle/mkpals.mjs` prints
+the count). Until 2026-12-16 the site player ran that recompile (with a lossy VP9 video of the capture as a fallback); both were removed from `web/` at
+the cut-over and live in git history. Its caveats (x87 computed with 53-bit doubles instead of 64-bit extended, host `Math.sin/cos/atan/sqrt` for the
+Watcom wrappers, one self-modifying immediate baked in) concern the oracle; the port reproduces the same frames.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Regenerate the write-up figures and the web gallery thumbnails from the recompile's frames.
-Needs FRAMES_DIR with frames.bin + pals.bin written by `node figures/dumpframes.mjs FRAMES_DIR` (bit-exact recompile output).
+"""Regenerate the write-up figures and the web gallery thumbnails from the port's frames.
+Needs FRAMES_DIR with frames.bin + pals.bin written by `node figures/dumpframes.mjs FRAMES_DIR` (the readable port, bit-exact on 0..5207).
 Usage: ~/venv/bin/python figures/make_figures.py FRAMES_DIR   (from the acme_303 directory)"""
 import json, os, sys
 import numpy as np
@@ -10,7 +10,7 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 F = sys.argv[1]
 OUT = os.path.join(R, 'figures'); WEB = os.path.join(R, 'web/assets')
 FONT = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 13)
-MT = json.load(open(os.path.join(R, 'web/recompile/mt.json')))   # frame -> module seconds
+MT = json.load(open(os.path.join(R, 'web/assets/mt.json')))   # frame -> module seconds
 
 def idx(k):
     with open(os.path.join(F, 'frames.bin'), 'rb') as f:

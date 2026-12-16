@@ -3,7 +3,7 @@
 All addresses are linear addresses in the loaded image as the port uses it: `303.EXE`'s LE code object linked at 0x10000 and
 data object at 0x50000, both shifted by +0x100000 (`re/emucore.py` `RELOC`, see the README), so code lives at 0x110000-0x147000 and data
 from 0x150000. Listings are cut from `re/rc/code.dis` (`objdump -D -M intel --adjust-vma=0x110000` of the code object after fixups);
-constants and table contents were read from the snapshot `web/recompile/snap.bin` or from a memory dump of the recompile at the frame
+constants and table contents were read from the snapshot `re/oracle/snap.bin` or from a memory dump of the recompile at the frame
 named. Watcom register convention for the C side: arguments in EAX, EDX, EBX, ECX, then the stack.
 
 The program is Watcom C (the scenes, the 3D engine, the loaders) plus a block of **hand-written assembly** at 0x11b648-0x122bd0: every

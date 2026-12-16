@@ -1,8 +1,19 @@
-// node tools/fftest.mjs URL [COMPUTE_SECONDS] : headless Firefox over WebDriver BiDi (for machines without google-chrome; full.mjs/shot.mjs need Chrome's CDP).
-// Checks: page loads without errors, the worker computes frames (speed reported), the canvas is 4:3, pause freezes clock and frame,
-// seeks show exactly the frame the time maps to (or the video before the first computed frame), the linked pages load. Screenshots of the canvas -> /tmp/fftest_*.png.
-import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path';
-const url = process.argv[2], SECS = +(process.argv[3] || 60), port = 9900 + Math.floor(Math.random() * 90);
+// node web/tools/fftest.mjs [URL] : headless Firefox over WebDriver BiDi (for machines without google-chrome; full.mjs/shot.mjs need Chrome's CDP).
+// Without URL it serves web/ itself. Checks: the linked pages load, web/ ships no recompiled code, the player is 4:3, the worker
+// (the readable port, js/demo.js) computes the whole demo, play runs the clock, pause freezes clock and frame, and every seek shows
+// exactly the frame the time maps to, with the canvas compared byte for byte with the same port frame rendered here in node.
+import { spawn } from 'child_process'; import fs from 'fs'; import os from 'os'; import path from 'path'; import http from 'http';
+import { Demo, Timeline } from '../js/demo.js';
+const WEB = new URL('../', import.meta.url).pathname;
+let server = null, url = process.argv[2];
+if (!url) {
+  const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.wasm': 'application/wasm' };
+  server = http.createServer((q, r) => { let f = path.join(WEB, decodeURIComponent(q.url.split('?')[0])); if (f.endsWith('/')) f += 'index.html';
+    if (!f.startsWith(WEB) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
+    r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); });
+  await new Promise(r => server.listen(0, '127.0.0.1', r)); url = `http://127.0.0.1:${server.address().port}/index.html`;
+}
+const port = 9900 + Math.floor(Math.random() * 90);
 const snapDir = path.join(os.homedir(), 'snap/firefox/common');   // snap Firefox cannot see the host /tmp: keep the profile where it can
 const prof = fs.mkdtempSync(path.join(fs.existsSync(snapDir) ? snapDir : os.tmpdir(), 'ffprof-'));
 fs.writeFileSync(path.join(prof, 'user.js'), 'user_pref("media.autoplay.default", 0);\nuser_pref("media.autoplay.blocking_policy", 0);\nuser_pref("browser.shell.checkDefaultBrowser", false);\n');
@@ -26,42 +37,49 @@ for (const p of ['about.html', 'porting.html', 'writeups/WRITEUP-effects.html', 
   const o = JSON.parse(r); const bad = []; for (const h of o.links) { const u = new URL(h, base + p).href; const s = await fetch(u).then(x => x.status).catch(() => 0); if (s !== 200) bad.push(h + ':' + s); }
   check(o.broken.length === 0 && bad.length === 0, `${p}: "${o.t}", ${o.imgs} images, ${o.links.length} local links` + (o.broken.length ? ' broken images ' + o.broken.join(' ') : '') + (bad.length ? ' broken links ' + bad.join(' ') : ''));
 }
-// 2. the player
+// 2. the shipped files: no recompiled x86 code, no emulator
+const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+const rc = walk(WEB).filter(f => !f.includes('/tools/') && (/\.m?js$/.test(f) ? /gen\.mjs|x86rt|recompile\//.test(fs.readFileSync(f, 'utf8'))
+  : /\.html$/.test(f) && /(src|href)="[^"]*(gen\.mjs|x86rt|recompile\/)/.test(fs.readFileSync(f, 'utf8'))) || /gen\.mjs$|x86rt/.test(f));
+check(rc.length === 0 && !fs.existsSync(WEB + 'recompile'), `web/ ships no recompile (files mentioning gen.mjs/x86rt/recompile/: ${rc.length ? rc.join(' ') : 'none'})`);
+// 3. the player
 await nav(url);
 for (let i = 0; i < 120; i++) { await sleep(500); if (await ev('window.demoReady')) break; }
 check(await ev('window.demoReady') === true, 'player ready');
 const r = JSON.parse(await ev("JSON.stringify(document.getElementById('c').getBoundingClientRect())"));
 check(Math.abs(r.width / r.height - 4 / 3) < 0.01, `canvas ${r.width.toFixed(0)}x${r.height.toFixed(0)} aspect ${(r.width / r.height).toFixed(3)} (4:3)`);
-const t0 = Date.now(); let n0 = await ev('RC.n');
-while ((Date.now() - t0) / 1000 < SECS) { await sleep(10000); const n = await ev('RC.n'); console.log(`  ${((Date.now() - t0) / 1000).toFixed(0)} s: ${n} frames computed (${((n - n0) / 10).toFixed(1)} fps), ${(await ev('RC.bytes/1048576')).toFixed(1)} MB compressed`); n0 = n; }
-const N = await ev('RC.n'); check(N > 0, `worker computed ${N} frames in ${SECS} s`);
+const t0 = Date.now();
+while (!(await ev('F.done')) && Date.now() - t0 < 300000) await sleep(2000);
+const N = await ev('F.n'), LAST = await ev('window.lastFrame()');
+check(await ev('F.done') && N === LAST && LAST === 5352, `worker computed the whole demo: frames 0..${N} (last ${LAST}) in ${((Date.now() - t0) / 1000).toFixed(0)} s, ${(await ev('F.ms / (F.n + 1)')).toFixed(1)} ms/frame in the worker, ${(await ev('F.bytes/1048576')).toFixed(0)} MB compressed`);
 await ev("document.getElementById('go').click()");
-let a1; for (let i = 0; i < 40; i++) { await sleep(500); a1 = await ev("document.getElementById('tm').textContent"); if (!a1.startsWith('0:00') && !a1.startsWith('0:01')) break; }   // audio init (module fetch + worklet) takes a moment
+let a1; for (let i = 0; i < 40; i++) { await sleep(500); a1 = await ev("document.getElementById('tm').textContent"); if (!a1.startsWith('0:00') && !a1.startsWith('0:01')) break; }
 check(!a1.startsWith('0:00'), `play: clock runs (${a1})`); await ev("document.getElementById('pp').click()");
-await sleep(700);   // let an in-flight frame inflate (frames are stored compressed): the frame for the paused time may appear just after the pause
+await sleep(700);
 const p1 = await ev("document.getElementById('tm').textContent"), f1 = await ev('window.shown()'); await sleep(2000);
 const p2 = await ev("document.getElementById('tm').textContent"), f2 = await ev('window.shown()');
 check(p1 === p2 && f1 === f2, `pause: paused ${p1} -> ${p2}, frame ${f1} -> ${f2}`);
-check(await ev('window.apos') !== null, `audio worklet reports module position ${await ev('window.apos')}`);
-const mt = await ev('JSON.stringify(RC.mt)').then(JSON.parse), last = mt.findLastIndex((t, k) => k <= N && k > 0);
-const targets = [1, 5, mt[Math.max(1, Math.floor(last / 2))] + 0.001, mt[last] - 0.01, 150, 240, 3];
-for (const t of targets) {
-  await ev(`window.seekTo(${t})`); await sleep(1500);
-  const want = await ev(`window.wantFrame(${t})`), shown = await ev('window.shown()'), computed = want > 0 && want <= N;
-  const ok = computed ? shown === want : shown === -1;
-  let px = '';
-  if (process.env.FRAMES && computed && shown === want) {   // FRAMES=DIR from figures/dumpframes.mjs (node run of the same recompile): compare the canvas pixel by pixel
-    const got = Buffer.from(await ev("(()=>{const d=document.getElementById('c').getContext('2d').getImageData(0,0,320,200).data;let s='';for(let i=0;i<d.length;i+=8192)s+=String.fromCharCode(...d.subarray(i,i+8192));return btoa(s);})()"), 'base64');
-    const fd = fs.openSync(process.env.FRAMES + '/frames.bin', 'r'), fr = Buffer.alloc(64000), pl = Buffer.alloc(768); fs.readSync(fd, fr, 0, 64000, want * 64000); fs.closeSync(fd);
-    const pd = fs.openSync(process.env.FRAMES + '/pals.bin', 'r'); fs.readSync(pd, pl, 0, 768, want * 768); fs.closeSync(pd);
-    const exp = new Uint8ClampedArray(256000); for (let i = 0; i < 64000; i++) { const c = fr[i] * 3; exp[i * 4] = pl[c] * 255 / 63; exp[i * 4 + 1] = pl[c + 1] * 255 / 63; exp[i * 4 + 2] = pl[c + 2] * 255 / 63; exp[i * 4 + 3] = 255; }
-    let diff = 0; for (let i = 0; i < 256000; i++) if (got[i] !== exp[i]) diff++;
-    px = `, canvas vs node frame: ${diff} differing bytes`; if (diff) fails++;
-  }
-  check(ok, `seek ${t.toFixed(2)} s: expect ${computed ? 'recompiled frame ' + want : 'video (frame ' + want + ' not computed yet)'}, shown ${shown === -1 ? 'video' : 'frame ' + shown}, tm ${await ev("document.getElementById('tm').textContent")}${px}`);
-  const png = await send('browsingContext.captureScreenshot', { context: ctx, clip: { type: 'element', element: { sharedId: (await send('script.evaluate', { expression: "document.getElementById('c')", target: { context: ctx }, awaitPromise: false, resultOwnership: 'root' })).result.result.sharedId } } });
-  if (png.result) fs.writeFileSync(`/tmp/fftest_${t.toFixed(0)}.png`, Buffer.from(png.result.data, 'base64'));
+check(typeof (await ev('window.apos')) === 'number', `audio worklet reports module position ${await ev('window.apos')}`);
+// seeks: the frame each time maps to, against the port run here in node
+const targets = [0.5, 3, 31.76, 77.34, 114.73, 160.72, 196.87, 220.47, 243.28, 246.5, 60];
+const wantK = []; for (const t of targets) wantK.push(await ev(`window.wantFrame(${t})`));
+const ROOT = WEB + '../', files = { 'mustard.pak': fs.readFileSync(WEB + 'data/mustard.pak') };
+for (const n of ['harl.lzw', 'vs.lzw', 'alex.lzw', 'paranoid.lzw']) files[n] = fs.readFileSync(WEB + 'data/' + n);
+const ref = new Map(), maxK = Math.max(...wantK);
+for (const { k, frame, dac } of new Demo(files, new Timeline(JSON.parse(fs.readFileSync(WEB + 'assets/timeline.json')))).frames()) {
+  if (wantK.includes(k)) ref.set(k, { fr: frame.slice(), pal: dac.slice() });
+  if (k >= maxK) break;
+}
+for (let i = 0; i < targets.length; i++) {
+  const t = targets[i], want = wantK[i];
+  await ev(`window.seekTo(${t})`); await sleep(800);
+  const shown = await ev('window.shown()');
+  const got = Buffer.from(await ev("(()=>{const d=document.getElementById('c').getContext('2d').getImageData(0,0,320,200).data;let s='';for(let i=0;i<d.length;i+=8192)s+=String.fromCharCode(...d.subarray(i,i+8192));return btoa(s);})()"), 'base64');
+  const { fr, pal } = ref.get(want), exp = new Uint8ClampedArray(256000);
+  for (let j = 0; j < 64000; j++) { const c = fr[j] * 3; exp[j * 4] = pal[c] * 255 / 63; exp[j * 4 + 1] = pal[c + 1] * 255 / 63; exp[j * 4 + 2] = pal[c + 2] * 255 / 63; exp[j * 4 + 3] = 255; }
+  let diff = 0; for (let j = 0; j < 256000; j++) if (got[j] !== exp[j]) diff++;
+  check(shown === want && diff === 0, `seek ${t} s: frame ${want} wanted, ${shown} shown, canvas vs the node port frame: ${diff} differing bytes (tm ${await ev("document.getElementById('tm').textContent")})`);
 }
 const errs = logs.filter(l => /^error/.test(l)); check(errs.length === 0, `console errors: ${errs.length}` + (errs.length ? '\n  ' + errs.slice(0, 10).join('\n  ') : ''));
 console.log(fails ? `${fails} check(s) failed` : 'all checks passed');
-await send('session.end'); ws.close(); ff.kill(); fs.rmSync(prof, { recursive: true, force: true }); process.exit(fails ? 1 : 0);
+await send('session.end'); ws.close(); ff.kill(); fs.rmSync(prof, { recursive: true, force: true }); server && server.close(); process.exit(fails ? 1 : 0);
