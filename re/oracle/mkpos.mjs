@@ -2,7 +2,7 @@
 // Output JSON: {pos0: position before the first tick, ticks: [[pos after each tick of frame k]...]}.
 import fs from 'fs';
 import * as O from './oracle.mjs';
-const out = process.argv[2] || "/tmp/acme303-agent/pos.json", T = [[]];
+const out = process.argv[2] || process.env.HOME + "/tmp/claude/acme303-agent/pos.json", T = [[]];
 O.loadSnapshot(); const pos0 = O.rd32(0x19b844);
 O.run(O.sched.n, k => { T[k] = []; }, k => { T[k].push(O.rd32(0x19b844)); });
 fs.writeFileSync(out, JSON.stringify({ pos0, ticks: T }));

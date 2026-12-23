@@ -11,7 +11,7 @@ against. Long-form log: `re/NOTES.md`.
 
 ## What is exact / what is not
 - **Frames 0..5207 (the whole captured run) are bit-exact, pixels and VGA palette, in one chained run from frame 0** against the flip-locked Unicorn
-  golden. Check: `python3 re/gold2.py /tmp/acme303-agent/gold` (Unicorn, minutes), `node re/oracle/mkpals.mjs` (the oracle's per-frame palettes,
+  golden. Check: `python3 re/gold2.py ~/tmp/claude/acme303-agent/gold` (Unicorn, minutes), `node re/oracle/mkpals.mjs` (the oracle's per-frame palettes,
   also checks the recompile against the golden), then `node web/tools/porttest.mjs 0 5207` -> `exact 5208 differing 0`
   (re-measured 2026-12-16 from a fresh capture: `gold2.py` `FRAMES 5208 nested []`, `mkpals.mjs` `frames exact 5207 differing 0`, port 2.0 ms/frame).
 - **Frames 5208..5352 are not verifiable**: the capture stops at flip 5207 while the last scene's fade is still running (level 4364 falling 10/tick);

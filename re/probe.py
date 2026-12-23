@@ -7,6 +7,6 @@ vram=bytes(E.mu.mem_read(0xa0000,64000)); print('nonzero vram',sum(1 for b in vr
 try:
     from PIL import Image
     p=[(E.ports.get(0x3c9,0))]
-    Image.frombytes('L',(320,200),vram).save('/tmp/probe_vram.png')
+    Image.frombytes('L',(320,200),vram).save(os.path.expanduser('~/tmp/claude/probe_vram.png'))
 except Exception as e: print(e)
 print({hex(k):v for k,v in E.ports.items()})

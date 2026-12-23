@@ -1,8 +1,8 @@
 # ticklog.py K0 NFLIPS OUT.json : emulator tick log. For each timer slice: (tick#, EIP at slice end, IF, flips so far); phase = instructions executed in the current slice when flip K0 returns
-import sys,json
+import os,sys,json
 import tick as T, emucore as E
 from unicorn import *
-K0=int(sys.argv[1]); NF=int(sys.argv[2]); ev=json.load(open('/tmp/c303g/ev.json'))
+K0=int(sys.argv[1]); NF=int(sys.argv[2]); ev=json.load(open(os.path.expanduser('~/tmp/claude/c303g/ev.json')))
 log=[]; st={'n':0,'cnt':0,'armed':False,'phase':None}; ARM=ev[K0][0]
 def hk(uc,a,s,u): st['cnt']+=1
 def flipx(uc,a,s,u):

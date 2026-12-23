@@ -1,13 +1,13 @@
 // node web/tools/scenetest.mjs MODULE EXPORT K0 [K1] : run one ported scene on its own, from the original's state at its start
-// (re/oracle/scenestate.mjs K0 dump, made on demand in STATE=/tmp/acme303-agent/state), and compare frames K0..K1 (pixels + DAC)
+// (re/oracle/scenestate.mjs K0 dump, made on demand in STATE=~/tmp/claude/acme303-agent/state), and compare frames K0..K1 (pixels + DAC)
 // with the golden frames (GOLD) and the oracle's palettes (PALS). MODULE is relative to web/js (e.g. scenes/stripes.js); EXPORT is
 // the scene's generator function. The scene must end with the frame before the next scene; a scene that ends early or late shows
 // up as a frame count mismatch.
 import fs from 'fs';
 import { execFileSync } from 'child_process';
 import { Demo, Timeline } from '../js/demo.js';
-const ROOT = new URL('../../', import.meta.url).pathname, GOLD = process.env.GOLD || '/tmp/acme303-agent/gold', PALS = process.env.PALS || '/tmp/acme303-agent/pals.bin';
-const STATE = process.env.STATE || '/tmp/acme303-agent/state', MID = !!process.env.MID;   // MID=1: start from a mid-scene dump mK0.bin
+const ROOT = new URL('../../', import.meta.url).pathname, GOLD = process.env.GOLD || process.env.HOME + '/tmp/claude/acme303-agent/gold', PALS = process.env.PALS || process.env.HOME + '/tmp/claude/acme303-agent/pals.bin';
+const STATE = process.env.STATE || process.env.HOME + '/tmp/claude/acme303-agent/state', MID = !!process.env.MID;   // MID=1: start from a mid-scene dump mK0.bin
 const [mod, exp, K0s, K1s] = process.argv.slice(2), K0 = +K0s, K1 = K1s === undefined ? 1e9 : +K1s;
 const DUMP = `${STATE}/${MID ? 'm' : ''}${K0}.bin`;
 if (!fs.existsSync(DUMP)) execFileSync('node', [ROOT + 're/oracle/scenestate.mjs', String(K0), STATE], { stdio: 'inherit', env: { ...process.env } });

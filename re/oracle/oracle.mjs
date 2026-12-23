@@ -44,8 +44,8 @@ export function run(n, onFrame, onTick) {
   return k;
 }
 // golden frames (re/gold2.py output) and the recompile's palettes (re/oracle/mkpals.mjs)
-const GOLD = process.env.GOLD || '/tmp/acme303-agent/gold';
+const GOLD = process.env.GOLD || process.env.HOME + '/tmp/claude/acme303-agent/gold';
 let gfd = null; const gbuf = Buffer.alloc(64000);
 export const golden = k => { if (gfd === null) gfd = fs.openSync(GOLD + '/frames.bin', 'r'); fs.readSync(gfd, gbuf, 0, 64000, k * 64000); return gbuf; };
-let pals = null; export const goldenPal = k => { if (!pals) pals = fs.readFileSync(process.env.PALS || '/tmp/acme303-agent/pals.bin'); return pals.subarray(k * 768, k * 768 + 768); };
+let pals = null; export const goldenPal = k => { if (!pals) pals = fs.readFileSync(process.env.PALS || process.env.HOME + '/tmp/claude/acme303-agent/pals.bin'); return pals.subarray(k * 768, k * 768 + 768); };
 export const diff = (a, b) => { let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d; };

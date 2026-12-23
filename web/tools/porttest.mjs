@@ -1,9 +1,9 @@
 // node web/tools/porttest.mjs [FROM] [TO] : run the readable port (web/js) and compare every frame (pixels + VGA palette) with the
-// golden frames of the original (GOLD=dir of re/gold2.py output, default /tmp/acme303-agent/gold) and the oracle's palettes
+// golden frames of the original (GOLD=dir of re/gold2.py output, default ~/tmp/claude/acme303-agent/gold) and the oracle's palettes
 // (PALS=file from re/oracle/mkpals.mjs). Prints the first differing frames and a summary.
 import fs from 'fs';
 import { Demo, Timeline } from '../js/demo.js';
-const ROOT = new URL('../../', import.meta.url).pathname, GOLD = process.env.GOLD || '/tmp/acme303-agent/gold', PALS = process.env.PALS || '/tmp/acme303-agent/pals.bin';
+const ROOT = new URL('../../', import.meta.url).pathname, GOLD = process.env.GOLD || process.env.HOME + '/tmp/claude/acme303-agent/gold', PALS = process.env.PALS || process.env.HOME + '/tmp/claude/acme303-agent/pals.bin';
 const files = { 'mustard.pak': fs.readFileSync(ROOT + 'MUSTARD.PAK') };
 for (const n of ['harl.lzw', 'vs.lzw', 'alex.lzw', 'paranoid.lzw']) files[n] = fs.readFileSync(ROOT + n.toUpperCase());
 const tl = new Timeline(JSON.parse(fs.readFileSync(ROOT + 'web/assets/timeline.json')));
