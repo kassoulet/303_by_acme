@@ -32,6 +32,8 @@ const draw = sec => { const k = frameAt(Math.max(0, sec + OFF)); if (k !== asked
 let playing = false, tBase = 0, wall0 = 0, cp = null, ac = null, buf = null, seekAt = -1, started = false, muted = false;
 const now = () => performance.now() / 1000, cur = () => playing ? Math.min(dur, tBase + (now() - wall0)) : tBase;
 const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+// reading outputLatency can freeze the page for good in Firefox, so it is not read there; the picture is then early by that (unmeasured) delay
+const FIREFOX = /firefox/i.test(navigator.userAgent), latency = () => (!FIREFOX && ac.outputLatency || 0) + (ac.baseLatency || 0);
 async function initAudio() {
   const { ChiptuneJsPlayer } = await import('../vendor/chiptune3.js');
   ac = new AudioContext(); cp = new ChiptuneJsPlayer({ context: ac, repeatCount: 0, interpolationFilter: 8 });
@@ -39,7 +41,7 @@ async function initAudio() {
   await new Promise(r => cp.onInitialized(r));
   buf = await (await fetch('assets/music.ptm')).arrayBuffer();
   // while the music plays, the picture clock follows the module position; after the module ends (244.87 s) it runs on the wall clock
-  cp.onProgress(m => { window.apos = m.pos; if (!playing || now() - seekAt < 0.15 || cur() > MUSIC_END - 0.2) return; const p = m.pos - ((ac.outputLatency || 0) + (ac.baseLatency || 0)); if (Math.abs(p - cur()) > 0.05) { tBase = Math.max(0, p); wall0 = now(); } });
+  cp.onProgress(m => { window.apos = m.pos; if (!playing || now() - seekAt < 0.15 || cur() > MUSIC_END - 0.2) return; const p = m.pos - latency(); if (Math.abs(p - cur()) > 0.05) { tBase = Math.max(0, p); wall0 = now(); } });
   cp.onEnded(() => {}); cp.play(buf);
 }
 const sync = () => { $('pp').textContent = playing ? 'Pause' : 'Play'; };
