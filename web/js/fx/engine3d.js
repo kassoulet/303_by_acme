@@ -8,7 +8,7 @@
 // STATUS (2026-12-11): bit-exact through heaven.js sub-scene 3 (frames 2130..2293, 164/164 frames, scenetest). Also checked on its
 // own: the triangle structs 0x123170 hands to the filler (screen x/y, environment u/v, planar u/v, texture half, draw order) are
 // identical to the oracle's on frames 2130..2260 (1422 triangles per frame). Not exercised: the early `return false` of transform().
-import { f32, trunc, toInt } from '../core.js';
+import { f32, f32bits, trunc, toInt } from '../core.js';
 
 // vertex record, 56 bytes (0x38) in the original, kept as 14 dwords here (float or int per field):
 export const V = {
@@ -21,7 +21,7 @@ export const V = {
 };
 const REC = 14;
 const NBUCKETS = 100;
-const i32of = f => new Int32Array(new Float32Array([f]).buffer)[0];
+const i32of = f32bits;
 const f32FromBits = b => new Float32Array(new Int32Array([b]).buffer)[0];
 
 export class Mesh {

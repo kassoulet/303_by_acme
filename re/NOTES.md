@@ -142,3 +142,5 @@ Web: `web/recompile/` = x86rt, dos, acme.gen.mjs (copy of re/rc/js, regenerate w
   The rows the videos do not cover (0-1, 194-199) are brightened again and again from the scene start: `shadeBorder` keeps them (and the words) up to date in undrawn pictures.
 - Player: `breath()` uses a MessageChannel (setTimeout waits 4 ms or more); the clock glides toward the music position instead of jumping by 50 ms, and never steps a picture back while playing.
 - `fftest.mjs`: takes a free debug port; plays every scene and prints pictures shown a second.
+- `fx/grid.js`: the 40-bit accumulator is now two integers with a carry instead of a double taken modulo 2^40, and `engine3d.js` no longer allocates two arrays per float read as an int. Chrome mesh
+  over the plane (pictures 8400-8750): 6.6 -> 2.5 ms in node, 10-12 -> 3.7 ms in Firefox; whole demo 54 -> 27.5 s. Both comparisons repeated after it: 17504 of 17504 and 5208 of 5208.

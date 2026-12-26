@@ -53,14 +53,14 @@ half a pattern (32 rows) earlier. The reference run does the same. All scenes be
 - **Pictures 17504..17703 are not verified:** the end of the last fade, after the song has ended. The reference stops there (its song position runs past
   the end of the song and the recompile then reads outside its memory). The port holds the last position and finishes the fade.
 - **Jumps:** a jump restores the state at a scene start, runs without drawing up to 90 pictures before the target and draws those 90. `node web/tools/seektest.mjs 150 7`:
-  170 jumps, each made twice in a different order, gave the same picture both times. Against playing from the start, 148 of the 170 are identical;
+  170 jumps, each made twice in a different order, gave the same picture both times. Against playing from the start, 143 of the 170 are identical;
   the others differ in the trails, 22 of 26 jumps in scene 1 (at most 421 pixels by at most 10 of 63 levels, over all runs) and 5 of 24 in the finale (926 pixels, 3 levels).
-  In node a jump took 0.2-0.7 s on average per scene, 1.5 s at worst (load average about 5).
-- **Speed:** `node web/tools/perf.mjs`: 0.8 (finale) to 5.5 ms per picture (web) on average per scene, slowest second 7.9 ms per picture (web), slowest single
-  picture 53 ms (a scene's set-up), at load average 6; 70 a second allows 14.3 ms. A slower machine was not tried.
+  In node a jump took 0.10-0.51 s on average per scene, 0.64 s at worst (load average 2-3).
+- **Speed:** `node web/tools/perf.mjs`: 0.8 (finale) to 5.4 ms per picture (web) on average per scene, slowest second 7.5 ms per picture (web), slowest single
+  picture 53 ms (a scene's set-up), at load average 5; 70 a second allows 14.3 ms. A slower machine was not tried.
 - **In Firefox:** `node web/tools/fftest.mjs` (headless, muted; serves `web/` itself): all checks passed; 22 jumps with 0 differing canvas bytes against the same
-  jump in node, 0.06-0.83 s each; the worker is ready 0.9-1.9 s after the page. Every scene played for 3 s, 23 places: 57-60 pictures shown a second in 22 of them,
-  51 in one (web, with another test running), 0.4-10 ms per picture in the worker, longest gap 322 ms (the same place; else 107 ms); load average 5.
+  jump in node, 0.05-0.60 s each; the worker's undrawn run at the start took 0.8 s. Every scene played for 3 s, 27 places in all: 58.7-60.1 pictures shown a second,
+  0.4-5.6 ms per picture in the worker, longest gap 77 ms (rings); load average 2-5.
 - **The capture (13 to 34 pictures a second), frames 0..5207, is still bit-exact, pixels and VGA palette, in one chained run from frame 0** against the flip-locked Unicorn
   golden. Check: `python3 re/gold2.py ~/tmp/claude/acme303-agent/gold` (Unicorn, minutes), `node re/oracle/mkpals.mjs` (the oracle's per-frame palettes,
   also checks the recompile against the golden), then `node web/tools/porttest.mjs 0 5207` -> `exact 5208 differing 0`
