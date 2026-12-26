@@ -82,8 +82,9 @@ export function webDraw(d, st, buf) {
   cam.target[0] = 0; cam.target[1] = 0; cam.target[2] = f32(z + 1000);
   cam.roll = 0.005100000184029341;                              // 0x3ba71de7
   cam.eye[2] = f32(z); cam.eye[0] = f32(a * 20); cam.eye[1] = f32(b * 20);
-  buf.fill(0, 0, 64000);
   cameraUpdate(cam, 1);
+  if (d.skip) return;
+  buf.fill(0, 0, 64000);
   const zc = trunc(f32(z)), ez = cam.eye[2], ex = cam.eye[0], ey = cam.eye[1];
   const V = st.vx.length, E = st.ea.length;
   for (let layer = zc - 1; layer < zc + 10; layer++) {          // one copy of the web per unit of z, from just behind the eye
@@ -163,6 +164,7 @@ export function* web(d) {
   const back = d.back, work = d.work;
   do {
     webDraw(d, lines, back);                                    // 0x12c5c0(back)
+    if (d.skip) { yield back; continue; }
     wordsDraw(d, words, lines, work);                           // 0x12d038(work)
     for (let i = 0; i < 64000; i++) back[i] = shade[((work[i] >> 3) + 32) * 256 + back[i]];   // 0x11c3f4
     yield back;

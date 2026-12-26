@@ -47,6 +47,7 @@ export function* heaven2(d, st = heavenState(d)) {
     // (0x132c30: the VGA page is cleared too; not visible, every frame is a full flip)
     vga.target = 0x4000; vga.speed = fadeSpeed;
     do {
+      if (d.skip) { mesh.draw(d.back, cam); squares.draw(d.work); yield d.back; continue; }   // (they only move)
       d.back.fill(0);
       mesh.draw(d.back, cam);                                        // 0x12b908(back)
       squares.draw(d.work);                                          // 0x12d81c(work)

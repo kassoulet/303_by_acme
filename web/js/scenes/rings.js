@@ -5,7 +5,8 @@
 //    (around: u, along: v + scroll) and the light (w = 1/128 / distance, at most 0x2300), drawn with the shaded grid expander 0x11cddc
 //    over the first picture of tunnel.raw;
 //  - the spiked blob (fx/spikeBlob.js), breathing, rotated, environment-mapped with the second picture into one of 64 small
-//    128 x 128 pictures (a ring buffer, one new picture per frame: the rings are the blob's recent past);
+//    128 x 128 pictures (a ring buffer, one new picture per frame: the rings are the blob's recent past). The player keeps the age of
+//    those pictures, and the frame count S.steps, at the pace of the capture (fx/pace.js): its ring is longer, one picture per tick;
 //  - 12 of those pictures (only the newest during the first 65 frames) are placed along the tube's axis, each projected
 //    and drawn as a scaled sprite (0x11c5e3) through the shading table (colour 0 = transparent), the far ones darker;
 //  - the sung words (0x12a34c, word mode 1) into the work screen, which lights the back buffer through the shading table (0x11c3f4).
@@ -16,6 +17,7 @@ import { lyricsInit, lyricsDraw, lyricsDone } from '../fx/lyricsOrder.js';
 import { SpikeBlob } from '../fx/spikeBlob.js';
 import { scaledSprite } from '../fx/sprites.js';
 import { rotation } from './tunnel.js';
+import { ringsPace } from '../fx/pace.js';
 
 const TEXTURES = 64;                     // [0x152fc8]: number of 128 x 128 pictures in the ring
 const TINY = f32(0.0001);                // 0x38d1b717: replaces an exact zero before a division
@@ -69,7 +71,8 @@ export function* rings(d) {
     speedZ: f32(0.02),   // 0x19c65c
     speedAlong: f32(0.02), // 0x19c660
     wobble: 0,           // 0x19c664 (float32): amount of the axis offset
-    frames: 0,           // 0x19c670
+    frames: 0,           // 0x19c670: pictures shown
+    steps: 0,            // the same in the original; held to one per `pace` pictures in the player
     exit: 0,             // 0x19c480
     current: 0,          // 0x19c668: the picture drawn this frame
   };
@@ -83,21 +86,27 @@ export function* rings(d) {
       S.swing -= 5;
     }
     if (d.b840 + 0xc0 < d.pos) S.exit = 3;
-    if (TEXTURES + 4 < S.frames && S.speedAlong < 0.05) {
+    if (TEXTURES + 4 < S.steps && S.speedAlong < 0.05) {
       S.speedAlong = f32(S.speedAlong + f32(0.0001)); S.speedZ = f32(S.speedZ + f32(0.0001)); S.wobble = f32(S.wobble + f32(0.0001));
     }
   };
   // the blob's translation (0x152e1c..0x152e24) = (0, 0, 2000), then 0x113e78(1.0, 1.0)
   const blob = new SpikeBlob(d);
   blob.morph(1, 1);
-  const pics = []; for (let i = 0; i < TEXTURES; i++) pics.push(new Uint8Array(0x4000));   // 0x1186e8 (malloc) x 64
+  // the pictures of the blob (0x1186e8, malloc, x 64), each drawn when it is first looked at, from the scene clock it was made at
+  const pace = ringsPace(d), RING = Math.round(TEXTURES * pace);
+  const pics = []; for (let i = 0; i < RING; i++) pics.push({ clock: -1, drawn: true, img: new Uint8Array(0x4000) });
+  const picture = i => { const p = pics[i]; if (!p.drawn) { drawBlob(p.clock, p.img); p.drawn = true; } return p.img; };
   v.level = 0x8000; v.target = 0x4000; v.speed = 300;
   const words = lyricsInit(d, d.lyrics);                           // 0x12a34c(0x17)
   words.byOrder = 1;                                               // [0x2473b8] = 1: the words as they are sung
   const g = makeGrid(), M = new Float64Array(9);
   // ---- frame loop
   do {
-    S.frames++;
+    S.frames++; S.steps = 1 + Math.floor((S.frames - 1) / pace);
+    S.current = (S.current + 1) % RING;
+    pics[S.current].clock = d.blobClock; pics[S.current].drawn = false;
+    if (d.skip) { lyricsDraw(d, words, d.work); yield d.back; continue; }
     // the tube: rotation from the swing clock (0x11cd4b), axis offset from the scene clock
     const sw = S.swing;
     const rot = rotation(toInt(trunc(Math.sin(sw * 0.001) * 512)), toInt(trunc(Math.sin(sw * 0.0025) * 10)));
@@ -108,20 +117,10 @@ export function* rings(d) {
     tubeGrid(g, rot, offA, offB, S.camZ, 5000, scroll);
     gridExpandShaded(g, tubeTex, shade, d.back);                   // 0x11cddc
     if (d.probe) d.probe('tube', d.back);
-    // the blob: rotation about two axes (0x116417), breathing from two sines (0x113e78), projected 2000 away (0x11405c)
-    const A = f32(t * 0.00411522633744856), Bn = f32(t * 0.0014285714285714286);
-    const sB = f32(Math.sin(Bn)), sA = f32(Math.sin(A)), cB = f32(Math.cos(Bn)), cA = f32(Math.cos(A));
-    const m = [f32(cB * cA), sB, f32(-cB * sA), f32(-sB * cA), cB, f32(sB * sA), sA, 0, cA];   // 0x152e28
-    blob.morph(f32(Math.sin(t * 0.003333333333333333)), f32(Math.sin(t * 0.01)));
-    blob.project(m, 0, 0, 2000);
-    S.current = (S.current + 1) % TEXTURES;
-    const pic = pics[S.current];
-    pic.fill(0);                                                    // 0x132c30
-    blob.drawInto128(pic, mem, envMap.byteOffset - mem.byteOffset); // 0x11438c
     // the sprites (0x1165a2): pictures of the ring placed along the tube's axis, from the far end to the near one
     const dir = rot[8] < 0 ? 1 : -1, spacing = idiv(TEXTURES, 6);
     let from = -6 * dir, to = 6 * dir, stepI = dir;
-    if (TEXTURES + 1 > S.frames) { from = 0; to = 1; stepI = 1; }
+    if (TEXTURES + 1 > S.steps) { from = 0; to = 1; stepI = 1; }
     for (let i = from; i !== to; i += stepI) {
       const na = f32(-offA), nb = f32(-offB);
       const j = (toInt(trunc(S.camZ - S.along)) / 2 | 0) + i;
@@ -132,14 +131,14 @@ export function* rings(d) {
       const Y = (rot[3] * na + rot[4] * nb) + rot[5] * zf;
       const Z = (rot[7] * nb + rot[6] * na) + rot[8] * zf;
       const s = 1.52587890625e-05, Xs = f32(X * s), Ys = f32(Y * s), Zs = Z * s;
-      k = (k + S.current) & (TEXTURES - 1);
+      const age = Math.round(((TEXTURES - k) & (TEXTURES - 1)) * pace);   // picture (current + k) & 63 is this many pictures old
       if (!(Zs > 0.1)) continue;
       const q = 156.25 / Zs, size = toInt(trunc(q * 0.8));
       const sx = toInt(trunc(q * Xs + 160)), sy = toInt(trunc(q * Ys + 100));
       let level = toInt(trunc(size * 1.2)); if (level > 32) level = 32;
       if (size <= 3) continue;
       const half = idiv(size, 2);
-      scaledSprite(pics[k], 128, shade, level, size, sx - half, sy - half, d.back);   // 0x11c5e3
+      scaledSprite(picture((S.current - age + RING) % RING), 128, shade, level, size, sx - half, sy - half, d.back);   // 0x11c5e3
     }
     lyricsDraw(d, words, d.work);                                   // 0x12a34c(work)
     lightBy(shade, d.work, d.back);                                 // 0x11c3f4
@@ -147,4 +146,14 @@ export function* rings(d) {
   } while (S.exit < 3);
   d.sceneTick = null;
   lyricsDone(d, words);                                             // 0x12a34c(0x48)
+  // the blob: rotation about two axes (0x116417), breathing from two sines (0x113e78), projected 2000 away (0x11405c)
+  function drawBlob(t, pic) {
+    const A = f32(t * 0.00411522633744856), Bn = f32(t * 0.0014285714285714286);
+    const sB = f32(Math.sin(Bn)), sA = f32(Math.sin(A)), cB = f32(Math.cos(Bn)), cA = f32(Math.cos(A));
+    const m = [f32(cB * cA), sB, f32(-cB * sA), f32(-sB * cA), cB, f32(sB * sA), sA, 0, cA];   // 0x152e28
+    blob.morph(f32(Math.sin(t * 0.003333333333333333)), f32(Math.sin(t * 0.01)));
+    blob.project(m, 0, 0, 2000);
+    pic.fill(0);                                                    // 0x132c30
+    blob.drawInto128(pic, mem, envMap.byteOffset - mem.byteOffset); // 0x11438c
+  }
 }

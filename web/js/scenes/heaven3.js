@@ -66,6 +66,7 @@ export function* heaven3(d, st = heavenState(d)) {
   do {
     cameraHomeAround(cam, cam.clock, 230, st.base);                      // 0x127804(230.0)
     cameraUpdate(cam, 3);                                                 // 0x127444(3)
+    if (d.skip) { balls.move(st.spin, st.base); yield d.back; continue; }
     ground();
     balls.move(st.spin, st.base);                                        // 0x126c14(back)
     balls.build(cam);
@@ -92,6 +93,7 @@ export function* heaven3(d, st = heavenState(d)) {
   do {
     cameraHomeAround(cam, cam.clock, 300, st.base);                      // 0x127804(300.0)
     cameraUpdate(cam, 3);                                                 // 0x127444(3)
+    if (d.skip) { yield d.back; continue; }
     ground();
     drawPlasmaBall(d, st, d.back);                                       // 0x128100(back)
     drawFlare(d, st, d.back);                                            // 0x128330(back)
@@ -139,6 +141,7 @@ export function* heaven3(d, st = heavenState(d)) {
   do {
     cameraHomeTunnel(cam, cam.clock, st.base);                           // 0x1276f8
     cameraUpdate(cam, 1);                                                 // 0x127444(1)
+    if (d.skip) { yield d.back; continue; }
     ground();
     drawPlasmaBall(d, st, d.back);                                       // 0x128100(back)
     drawFlare(d, st, d.back);                                            // 0x128330(back)

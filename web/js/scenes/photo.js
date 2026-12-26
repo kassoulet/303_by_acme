@@ -174,6 +174,7 @@ export function* photo(d, variant = 0) {
   const mem = d.heap.mem, J = d.jitter;
   // ---- frame loop
   do {
+    if (d.skip) { d.rand.skip(4); yield d.back; continue; }                // not drawn: only the grain's random numbers
     // blur width from the focus, gain table so that a full window maps to about 0.8 of the input
     let w = idiv(st.focus, 128); if (w < 0) w = -w; if (w > 60) w = 60;
     const step = toInt(trunc(idiv(0xffff - (w + 1) * 0x44c, w + 1) * 0.8));

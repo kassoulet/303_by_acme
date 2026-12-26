@@ -1,8 +1,9 @@
 // The demo: shared state + the scene script (0x130aa4), frame by frame.
 // The original is a straight C function: each scene runs its own frame loop until the song position reaches its end, a 70 Hz timer
 // interrupt advances the song clock, the palette fade and the scene's timer callback. Here each scene is a generator that yields the
-// buffer to show at every page flip; Demo.frames() runs the script and, after each flip, the timer ticks that the captured run saw
-// between that flip and the next (timeline.ticks[k], so every frame k is the same as the original's frame k).
+// buffer to show at every page flip; Demo.frames() runs the script and, after each flip, the timer ticks up to the next one.
+// The original never waits: it draws as fast as the PC allows. The player shows one picture per timer tick (70 a second, the rate of
+// mode 13h). The node tests also run the slower schedule of the emulator capture (re/oracle/timeline-capture.json).
 import { Pak } from './data/pak.js';
 import { Rand, Vga } from './core.js';
 import { makeGrid } from './fx/grid.js';
@@ -28,23 +29,36 @@ class Heap {
   free(buf) { if (!buf) { this.used.fill(false); return; } this.used[(buf.byteOffset - this.mem.byteOffset) / 65536] = false; }
 }
 
-const SKIP = new Set(['timeline', 'files', 'pak', 'onScene']);   // read-only data and the player's hook: not part of a snapshot
+const SKIP = new Set(['timeline', 'files', 'pak', 'onScene', 'scenes', 'original', 'drawFrom', 'skip']);   // read-only data and the player's hook: not part of a snapshot
 
-export class Timeline {   // web/assets/timeline.json: ticks per frame and the song position per tick, as captured (re/oracle/mkpos.mjs)
+// The schedule: timer ticks per picture, the song position at every tick and the frame each scene starts at.
+//   web/assets/timeline.json (the player's): 1 tick per picture (re/oracle/mktimeline.mjs from the run of re/oracle/run70.mjs)
+//   re/oracle/timeline-capture.json (node tests): ticks[k] = what the emulator capture saw after flip k
+export class Timeline {
   constructor(j) {
-    this.ticks = j.ticks; this.pos0 = j.pos0; this.n = j.ticks.length;
+    this.ticks = j.ticks; this.pos0 = j.pos0; this.n = j.ticks.length ?? 0; this.scenes = j.scenes; this.frames = j.frames; this.knots = j.knots;
     const pos = []; for (const [v, c] of j.pos) for (let i = 0; i < c; i++) pos.push(v);
     this.pos = Int32Array.from(pos);
   }
-  // timer ticks after flip k. The capture ends at flip 5207 while the last scene is still fading out (it runs until the fade level
-  // reaches 0): past the capture the port uses a synthetic 3 ticks per frame (the mean over flips 5000-5206 is 2.98). Not verifiable.
-  static SYNTHETIC_TICKS = 3;
-  ticksAfter(k) { return k < this.n ? this.ticks[k] : Timeline.SYNTHETIC_TICKS; }
+  // timer ticks after flip k. The capture ends at flip 5207, before the end of the last fade: 3 ticks per picture after it.
+  ticksAfter(k) { return typeof this.ticks === 'number' ? this.ticks : k < this.n ? this.ticks[k] : 3; }
+  // when picture k is shown, in seconds of the music (knots: [picture, second] pairs; after the last one the timer goes on, 1/70 s each)
+  secondsOf(k) {
+    const K = this.knots; let i = Math.min(Math.floor(k / K[1][0]), K.length - 1);
+    if (i === K.length - 1) return K[i][1] + (k - K[i][0]) / 70;
+    const [a, ta] = K[i], [b, tb] = K[i + 1]; return ta + (tb - ta) * (k - a) / (b - a);
+  }
+  pictureAt(sec) { let lo = 0, hi = this.frames - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (this.secondsOf(m) <= sec) lo = m; else hi = m - 1; } return lo; }
   posAt(n) { return n < 0 ? this.pos0 : this.pos[Math.min(n, this.pos.length - 1)]; }   // song position (2 * (order * 64 + row) - 2) at tick n
 }
 
 export class Demo {
-  constructor(files, timeline) {
+  // original = true: the two effects that advance one step per picture in the original (rings.js, spiralMesh.js) do so here too. That is
+  // for the comparison with the original in node; the player holds them at the speed they had in the capture (fx/pace.js).
+  constructor(files, timeline, { original = false } = {}) {
+    this.original = original;
+    this.scenes = timeline.scenes.map((k, i) => [k, Demo.SCRIPT[i]]);
+    this.drawFrom = 0; this.skip = false;            // see frames()
     this.timeline = timeline; this.files = files;   // the .lzw video files are read by the video scenes
     this.pak = new Pak(files['mustard.pak']);
     this.vga = new Vga(); this.heap = new Heap();
@@ -81,15 +95,14 @@ export class Demo {
     this.b840 = (this.pos + 0x20) & ~0x3f;
     this.heap.free(); this.removeCallback(null); this.sceneTick = null;
   }
-  // The scenes with the frame each one starts at (in the captured run). script(i) runs the demo from scene i on; onScene(i, k) is
+  // The scenes in order; this.scenes adds the frame each one starts at (from the timeline). script(i) runs the demo from scene i on; onScene(i, k) is
   // called as scene i begins, after the ticks that follow the previous scene's last frame: the player takes its seek snapshots there.
-  static SCENES = [[0, tunnel], [979, wipeout], [1303, contours], [1450, photo], [1591, breakdance], [1748, web], [1879, rings],
-    [2011, heaven], [3977, office], [4283, finale]];   // office: the script runs a second between block first (no effect)
+  static SCRIPT = [tunnel, wipeout, contours, photo, breakdance, web, rings, heaven, office, finale];   // office: the script runs a second between block first (no effect)
   *script(from = 0) {
-    const S = Demo.SCENES;
+    const S = this.scenes;
     for (let i = from; i < S.length; i++) {
       if (this.onScene) this.onScene(i, S[i][0]);
-      yield* S[i][1](this);                       // the finale's last frame is 5207 in the capture; with synthetic ticks it ends at 5352
+      yield* S[i][1](this);
       if (i < S.length - 1) this.between();
     }
   }
@@ -125,7 +138,7 @@ export class Demo {
     };
     put(state);
   }
-  // Start from the original's state  // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
+  // Start from the original's state at a scene boundary (re/oracle/scenestate.mjs dump, taken at the between-scenes block after
   // frame k-1): the shared state only; a scene's own variables are set up by the scene itself. Used by web/tools/scenetest.mjs.
   restoreDump(buf) {
     const lo = buf.subarray(0, 0x200000), hi = buf.subarray(0x200000, 0x400000), dacs = buf.subarray(0x400000, 0x400300);
@@ -143,11 +156,18 @@ export class Demo {
     this.removeCallback(null); this.sceneTick = null;
     return info.k;
   }
-  // yields {k, frame, dac} for frames k0, k0+1, ... of the given script (default: the whole demo from frame 0)
+  // yields {k, frame, dac} for frames k0, k0+1, ... of the given script (default: the whole demo from frame 0).
+  // Frames before this.drawFrom are not drawn: the scenes then only do what later pictures depend on (this.skip: clocks, cameras, random
+  // numbers, video decoding) and the picture yielded is meaningless. A seek uses this, and draws the last WARM_UP frames before
+  // its target, in which the trails (pictures fed back into the next one) build up again.
+  static WARM_UP = 90;
   *frames(script = this.script(), k0 = 0) {
     let k = k0;
-    for (const buf of script) {
-      this.vram.set(buf.subarray(0, 64000));
+    for (;;) {
+      this.skip = k < this.drawFrom;
+      const { done, value: buf } = script.next();
+      if (done) return;
+      if (!this.skip) this.vram.set(buf.subarray(0, 64000));
       yield { k, frame: this.vram, dac: this.vga.dac };
       for (let i = this.timeline.ticksAfter(k); i > 0; i--) this.tick();
       k++;

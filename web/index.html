@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>303 - Acme, JS port</title>
-<meta name="description" content="303 (Acme, 1997), a DOS demo ported effect by effect to readable JavaScript and played in the browser, bit-exact against the emulated original on all 5208 captured frames.">
+<meta name="description" content="303 (Acme, 1997), a DOS demo ported effect by effect to readable JavaScript and played in the browser, 70 pictures a second, compared byte for byte with the original.">
 <link rel="stylesheet" href="site.css">
 <style>
 body{display:flex;flex-direction:column;align-items:center;min-height:100vh;font-size:14px;line-height:1.4}
@@ -28,11 +28,12 @@ p.k{max-width:900px;opacity:.75;text-align:center;margin:0 16px 8px}:root:fullsc
 <p class="k">Keys: <kbd>Space</kbd> = play/pause - <kbd>Left</kbd>/<kbd>Right</kbd> = -/+5 s (<kbd>Shift</kbd> = 10 s) - <kbd>Home</kbd>/<kbd>End</kbd> - <kbd>F</kbd> = fullscreen - <kbd>M</kbd> = mute. <code>?off=SECONDS</code> shifts the picture against the music, <code>?t=SECONDS</code> opens at a time.</p>
 
 <section class="sec" id="what"><h2>What you are watching</h2>
-<p><b>303</b> is a four-minute demo for DOS by <b>Acme</b> (code statix, music and voice vic, graphics AAP, breakdancing Harlequin), finished "10 minutes before the demo compo, 4 hours after the deadline" of the x97 party in April 1997 (<a href="about.html">more about the original</a>). Every effect was reverse engineered from <code>303.EXE</code> and rewritten as readable JavaScript, one module per scene and effect (<code>js/scenes/</code>, <code>js/fx/</code>); the port runs live in a Web Worker, computing each frame when the music reaches it, from the demo's own data files: no frame is precomputed or stored. Its pixels and palette were compared byte for byte with frames captured from the original running in an emulator (<a href="porting.html">how it was done</a>).</p>
-<table><tr><th>frames</th><th>result against the emulated original</th></tr>
-<tr><td>0 .. 5207</td><td><b>exact</b>: 0 differing pixels and palette entries, the whole captured run, computed in one chained run from frame 0</td></tr>
-<tr><td>5208 .. 5352</td><td>not verifiable: the capture stops while the last scene is still fading out; the port finishes the fade at 3 timer ticks per frame (an assumption)</td></tr></table>
-<p>The worker renders the demo in real time (a few ms of the 40 ms a frame may take, on a desktop). A seek replays the port from the start of the scene the time falls in (a snapshot of the port's state, taken as the demo passes each scene start) up to the wanted frame: from a fraction of a second to a few seconds, while the last frame stays on screen (the line under the player says so); a seek into a scene the demo has not reached yet first runs everything before it. The picture is 320x200 with the non-square pixels of VGA mode 13h, shown at <b>4:3</b>. The music is the demo's own PolyTracker module plus its MPEG-compressed vocal samples, played by libopenmpt, not by the original MIDAS player; the picture follows the music position the demo itself read at each frame.</p>
+<p><b>303</b> is a four-minute demo for DOS by <b>Acme</b> (code statix, music and voice vic, graphics AAP, breakdancing Harlequin), finished "10 minutes before the demo compo, 4 hours after the deadline" of the x97 party in April 1997 (<a href="about.html">more about the original</a>). Every effect was reverse engineered from <code>303.EXE</code> and rewritten as readable JavaScript, one module per scene and effect (<code>js/scenes/</code>, <code>js/fx/</code>); the port runs live in a Web Worker, computing each frame when the music reaches it, from the demo's own data files: no frame is precomputed or stored. It draws <b>70 pictures a second</b>, one per tick of the demo's timer, which is also the refresh rate of its VGA mode. The original never waits for the screen: this is what it shows on a PC fast enough for every tick. Its pictures were compared byte for byte, pixels and palette, with the original's own code run at that rate (<a href="porting.html">how it was done</a>).</p>
+<table><tr><th>pictures</th><th>result against the original's code at 70 pictures a second</th></tr>
+<tr><td>0 .. 17503</td><td><b>exact</b>: 0 differing pixels and palette entries in one run from the first picture, with every effect as in the original</td></tr>
+<tr><td>17504 .. 17703</td><td>not verified: the end of the last fade to black, after the song has ended, where the reference run stops</td></tr></table>
+<p><b>Two effects are slowed down on purpose.</b> In the original, the stars flying down the pink tube (1:34) and the glowing spiral (2:32, 2:46) move on by one step per picture, so a faster PC plays them faster: 5.4 and 3.85 times faster at 70 pictures a second than in the emulator recording this port was made from. The player keeps the speed of the recording. Trails, blur and film grain are not slowed: they fade or flicker per picture, as the original's do.</p>
+<p>On a 60 Hz screen about 60 of the 70 pictures are seen; all of them are drawn, because the trails need them. A jump rebuilds the state of the demo without drawing and draws the last 90 pictures before the wanted one. The picture is 320x200 with the non-square pixels of VGA mode 13h, shown at <b>4:3</b>. The music is the demo's own PolyTracker module plus its MPEG-compressed vocal samples, played by libopenmpt, not by the original MIDAS player; the picture follows the music.</p>
 </section>
 
 <section class="sec" id="gallery"><h2>Scenes</h2>
@@ -54,9 +55,9 @@ p.k{max-width:900px;opacity:.75;text-align:center;margin:0 16px 8px}:root:fullsc
 <a href="?t=180.59" data-t="180.59"><img loading="lazy" src="assets/g3300.webp" alt="a plasma ball" width="480" height="360"><span><b>3:00</b> a plasma ball</span></a>
 <a href="?t=190.11" data-t="190.11"><img loading="lazy" src="assets/g3500.webp" alt="a flare in the tunnel" width="480" height="360"><span><b>3:10</b> a flare in the tunnel</span></a>
 <a href="?t=196.87" data-t="196.87"><img loading="lazy" src="assets/g3650.webp" alt="a face, framed inset" width="480" height="360"><span><b>3:16</b> a face, framed inset</span></a>
-<a href="?t=206.76" data-t="206.76"><img loading="lazy" src="assets/g3820.webp" alt="the face on a spinning quad" width="480" height="360"><span><b>3:26</b> the face on a spinning quad</span></a>
-<a href="?t=220.47" data-t="220.47"><img loading="lazy" src="assets/g4170.webp" alt="video: &quot;by you&quot;" width="480" height="360"><span><b>3:40</b> video: &quot;by you&quot;</span></a>
-<a href="?t=228.99" data-t="228.99"><img loading="lazy" src="assets/g4600.webp" alt="a wall of icons" width="480" height="360"><span><b>3:48</b> a wall of icons</span></a>
+<a href="?t=203.40" data-t="203.40"><img loading="lazy" src="assets/g3820.webp" alt="the face on a spinning quad" width="480" height="360"><span><b>3:23</b> the face on a spinning quad</span></a>
+<a href="?t=217.70" data-t="217.70"><img loading="lazy" src="assets/g4170.webp" alt="video: &quot;by you&quot;" width="480" height="360"><span><b>3:37</b> video: &quot;by you&quot;</span></a>
+<a href="?t=225.60" data-t="225.60"><img loading="lazy" src="assets/g4600.webp" alt="a wall of icons" width="480" height="360"><span><b>3:45</b> a wall of icons</span></a>
 <a href="?t=243.28" data-t="243.28"><img loading="lazy" src="assets/g5000.webp" alt="the TB-303" width="480" height="360"><span><b>4:03</b> the TB-303</span></a>
 </div></section>
 

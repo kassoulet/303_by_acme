@@ -28,7 +28,7 @@ export function* breakdance(d) {
   const shade = heap.slot(0);
 
   do {
-    lyricsDraw(d, words, d.back);                               // 0x12a34c(back)
+    lyricsDraw(d, words, d.back, true);                         // 0x12a34c(back)
     if (newFrame) {
       newFrame = false;
       if (frameNo === 0) video.rewind();                        // 0x111308([0x1978cc], 1)
@@ -36,6 +36,7 @@ export function* breakdance(d) {
       video.decodeLuma(luma);                                   // 0x113174
       video.decodeChroma(chroma);                               // 0x1131ac
     }
+    if (d.skip) { if (d.drawFrom < Infinity) shadeBorder(d, shade); yield d.work; continue; }
     video.render(luma, chroma, d.work, 2 * 320);                // 0x11b819, two lines down
     // 0x11c3f4: work = shade[((back >> 3) + 32) * 256 + work]
     const back = d.back, work = d.work;
@@ -45,4 +46,14 @@ export function* breakdance(d) {
   // --- clean-up
   d.removeCallback(clock);
   lyricsDone(d, words);                                         // 0x12a34c(0x48)
+}
+
+// A jump's undrawn pictures (Demo.frames): the video leaves rows 0-1 and 194-199 alone, but the words brighten them again and again
+// from the start of the scene, so these rows (and the words' trails) are kept up to date.
+export function shadeBorder(d, shade) {
+  const back = d.back, work = d.work;
+  for (let i = 0; i < 64000; i++) {
+    if (i === 640) i = 194 * 320;
+    work[i] = shade[((back[i] >> 3) + 32) * 256 + work[i]];
+  }
 }

@@ -119,6 +119,12 @@ export function* tunnel(d) {
 
   const g = d.grid;
   while (st.phase < 3) {
+    if (d.skip) {                                               // not drawn (see Demo.frames): the "303" band is kept up to date
+      if (first) { first = false; for (let i = 0; i < 4; i++) d.tick(); }
+      if (st.phase !== 0) band();
+      yield d.work;
+      continue;
+    }
     const t = st.t;
     const rot = rotation(idiv(t, 2), idiv(t, 7));
     const scroll = 15 * t + (SIN[(idiv(t, 3) + 0x53e) & 1023] >> 2);
@@ -133,13 +139,7 @@ export function* tunnel(d) {
       yield d.work;
       continue;
     }
-    for (let i = 0; i < 11; i++) digit(A, from[i], to[i], trunc(off[i] * st.trail + 256));
-    const w = Math.abs(idiv(st.beat, 128)) + idiv(st.settle, 8);
-    if (w < 64) {
-      const width = Math.abs(w) + 1;
-      makeBlurTable(blurTable, idiv(0x10000 - width * 1000, width), 0x4000);
-      boxBlur(A, 0x8060, 512, B, 0, width, 320, 48, blurTable);
-    }
+    band();
     if (st.phase >= 2) ripple(heap.view(0), D, radial, A.subarray(ramp, ramp + 256), d.work);
     else D.set(d.work);
     shadeByLevel(heap.view(0), heap.view(5, 0x6540), B, 0x2e40 * 4);   // runs past D's 64 KB into the next buffer, as in the original
@@ -147,6 +147,15 @@ export function* tunnel(d) {
   }
   lettersDone(d, letters);
   d.sceneTick = null;
+  function band() {                                             // the digits at their places, blurred into B
+    for (let i = 0; i < 11; i++) digit(A, from[i], to[i], trunc(off[i] * st.trail + 256));
+    const w = Math.abs(idiv(st.beat, 128)) + idiv(st.settle, 8);
+    if (w < 64) {
+      const width = Math.abs(w) + 1;
+      makeBlurTable(blurTable, idiv(0x10000 - width * 1000, width), 0x4000);
+      boxBlur(A, 0x8060, 512, B, 0, width, 320, 48, blurTable);
+    }
+  }
 }
 
 // 0x113c80: copy one glyph (columns from..to-1 of the 256-wide strip, 37 rows) to x in a 512-wide band, with a blank column each side

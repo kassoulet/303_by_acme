@@ -119,3 +119,26 @@ Web: `web/recompile/` = x86rt, dos, acme.gen.mjs (copy of re/rc/js, regenerate w
 - Seek: `Demo.SCENES` (start frame per scene) + `script(from)` + an `onScene(i)` hook; at each scene start the worker takes `Demo.snapshot()` = a deep copy of the demo object (typed arrays by value, restored in place so views of one buffer stay aliased; plain objects keep identity; fields added later are deleted on restore; `timeline/files/pak/onScene` skipped). Valid because between scenes no generator or callback is alive (`between()` clears them). Back seek = restore the scene's snapshot + replay; forward into a passed scene = same; otherwise keep running. The old dump loader `restore(buf)` (scenetest) is renamed `restoreDump`.
 - `node web/tools/seektest.mjs`: 17 seeks in mixed order vs a straight run (hash of picture + DAC per frame): 17/17 identical; node seek cost 5 ms .. 4.2 s (end of heaven, 1966 frames), 10.3 s for the first jump to the end.
 - `node web/tools/fftest.mjs`: 22/22 (play: worker renders live, 28 frames in 1.5 s, 3.4-6.3 ms/frame average over 3 runs; 11 seeks 0 differing bytes, 0.4-2.9 s each). `web/tools/full.mjs` (Chrome, measured the precompute pass) removed.
+
+## Session (2026-12-26): one picture per timer tick (70 a second)
+- User decision: the player shows the original's native rate as the only rate. Before: the capture's schedule (ticks.json, 1 to 63 ticks per frame, 13 to 34 pictures/s = emulator speed).
+- **Audit.** Nothing waits between pictures: the flip 0x11bbec is a plain copy, and the recompile, which gets ticks only at flips, reaches the end (a wait for a tick or a
+  song position inside a picture would never end there); `re/oracle/waits.mjs` counts the retrace polls. 0x15d69c (ticks since the scene start) is read in one place only, 0x115565 (when to
+  reshuffle the jitter bytes). Per picture: feedback into the last picture (scene 1's mix 0x11c9da, the fans' zoom 0x11bf0f, the words 0x11c058, scene 6's
+  0x11be67, the finale's 0x11c058); random numbers (rings of colour: 1066 a picture, grain: 4); scene 7's picture ring and frame count (0x19c668, 0x19c670: more than 68 frames start the
+  acceleration, more than 64 the full tube); the spiral's rotation history (memmove 0x247f20). By tick, against the earlier survey's guess: the photo's focus spring (0x1154d4), the warp's wells
+  (0x129aac), the web's camera (0x127444 makes one step per pending tick).
+- Reference: `re/oracle/run70.mjs` (recompile, 1 tick after every flip): frames 0..17503, then "Offset is outside the bounds of the DataView": the song position ran past the end (tick 17495:
+  position 5246) and the original's player code reads outside its memory. 678 s at load 5-16. Its song positions equal the capture's on all 17503 ticks.
+- `web/tools/port70.mjs` first run: 17452 of 17504, 52 palettes from 7139 on. Cause: 0x157d74 (the installed palette pair) is 2 in the program, not 0, so 0x12e684 installs palette 0 on the
+  first tick of the 3D block and sets the fade speed to 1000; the port kept 300. The capture hid it: 63 ticks pass inside that scene's first frame, and both fades are over by then. Fixed: 17504 of 17504.
+  `porttest.mjs 0 5207` on the capture's schedule: 5208 of 5208 after all changes.
+- Scene starts: 2841 3794 4509 4993 5700 6415 7137 14560 15184 against the capture's ticks 2842 3794 4512 4993 5701 6415 7138 14797 15420. The last two are half a pattern earlier: the face video
+  (0x12ffcb) sets [0x19b840] = (position + 0x20) & ~0x3f at position 3738 instead of 3744, so 3712 instead of 3776, and everything after it follows. The recompile does the same.
+- Held (`web/js/fx/pace.js`): rings 5.4 ticks per step (705 ticks for 131 pictures in the capture, without the first one's loading time), spiral 3.85 (904 / 235). Looked at next to the capture's
+  frames at the same ticks (1920, 1960, 2000, 2850, 2900, 3100): same star positions and same spiral, words elsewhere (random numbers differ) with shorter trails.
+- Seeking: `skip` mode (scenes do only what later pictures depend on) runs the whole demo in 0.7-1.3 s in node, 0.9-1.9 s in Firefox. Feedback with truncation can hold small differences for
+  hundreds of pictures (tunnel, words), so a jump is not always the picture reached by playing; it is always the same picture, because it always starts from the same snapshot.
+  The rows the videos do not cover (0-1, 194-199) are brightened again and again from the scene start: `shadeBorder` keeps them (and the words) up to date in undrawn pictures.
+- Player: `breath()` uses a MessageChannel (setTimeout waits 4 ms or more); the clock glides toward the music position instead of jumping by 50 ms, and never steps a picture back while playing.
+- `fftest.mjs`: takes a free debug port; plays every scene and prints pictures shown a second.

@@ -198,6 +198,7 @@ export function* contours(d) {
   const inset = new Inset(d, 0x17, 1);                              // 0x129d1c(0x17, edx = 1): grows, negative colours
   v.speed = 1000;
   do {
+    if (d.skip) { lyricsDraw(d, words, d.work); yield d.back; continue; }
     blobDraw(d, st, blob, d.back);                                  // 0x1182e4(back)
     if (d.probe) d.probe('blob', d.back, blob);
     inset.draw(d.back, d.back, 0x160ae9 - 0x15fda8);                // 0x129d1c(back, row 10, column 193)

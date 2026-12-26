@@ -223,6 +223,7 @@ export function* wipeout(d) {
   rings.invertBlend = 0;
 
   do {
+    if (d.skip) { d.rand.skip(GRID_W * GRID_H); yield d.back; continue; }   // not drawn: only the rings' random numbers
     rings.draw(d.back);
     if ((d.pos & 0x7f) < 0x40) fans.draw(d.work);
     else { d.work.fill(0); art.draw(d.work); }

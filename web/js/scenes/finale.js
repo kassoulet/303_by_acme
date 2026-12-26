@@ -89,6 +89,8 @@ export function* finale(d) {
 
   const curve = new Uint8Array(256);                    // 0x2474bc
   do {
+    if (phase > 2) { v.speed = 10; v.target = 0; }     // the photograph: fade to black
+    if (d.skip) { yield d.work; continue; }
     // ---- a frame (0x12a840 with eax = the work screen)
     screen.fill(0);
     for (let row = 0; row < 5; row++)
@@ -115,7 +117,6 @@ export function* finale(d) {
       if (o < 0) o = 0; if (o > 255) o = 255;
       curve[i] = o;
     }
-    if (phase > 2) { v.speed = 10; v.target = 0; }     // the photograph: fade to black
     feedbackMix(screen, d.work, decay, curve);
     yield d.work;
   } while (0 < v.level);                                // 0x1321ab

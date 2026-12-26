@@ -1,18 +1,18 @@
-// node web/tools/perf.mjs : runs the whole port once (node, no comparison) and prints ms/frame per scene (frame ranges of demo.js's
-// script), the worst frame of each scene, and the frame count (the last scene ends on its own fade with the synthetic ticks).
-import fs from 'fs';
-import { Demo, Timeline } from '../js/demo.js';
-const ROOT = new URL('../../', import.meta.url).pathname;
-const files = { 'mustard.pak': fs.readFileSync(ROOT + 'MUSTARD.PAK') };
-for (const n of ['harl.lzw', 'vs.lzw', 'alex.lzw', 'paranoid.lzw']) files[n] = fs.readFileSync(ROOT + n.toUpperCase());
-const S = [[0, 'tunnel'], [979, 'wipeout'], [1303, 'contours'], [1450, 'photo'], [1591, 'breakdance'], [1748, 'web'], [1879, 'rings'], [2011, 'heaven 2011-2820'], [2821, 'heaven2 2821-3202'], [3203, 'heaven3 3203-3547'], [3548, 'heaven4 3548-3976'], [3977, 'office'], [4283, 'finale']];
-const d = new Demo(files, new Timeline(JSON.parse(fs.readFileSync(ROOT + 'web/assets/timeline.json'))));
-const sum = new Float64Array(S.length), cnt = new Int32Array(S.length), worst = new Float64Array(S.length), wk = new Int32Array(S.length);
-let t = performance.now(), n = 0;
-for (const { k } of d.frames()) {          // the time from one yield to the next = computing frame k+1 (and the ticks after frame k)
-  const now = performance.now(), dt = now - t; t = now; n++;
-  let s = S.length - 1; while (S[s][0] > k) s--;
-  sum[s] += dt; cnt[s]++; if (dt > worst[s]) { worst[s] = dt; wk[s] = k; }
-}
-for (let s = 0; s < S.length; s++) console.log(`${S[s][1].padEnd(20)} frames ${String(cnt[s]).padStart(4)}  ${(sum[s] / cnt[s]).toFixed(2).padStart(6)} ms/frame  worst ${worst[s].toFixed(1)} ms (frame ${wk[s]})`);
-console.log('frames', n, 'last', n - 1, 'total', (sum.reduce((a, b) => a + b) / 1000).toFixed(1), 's');
+// node web/tools/perf.mjs : runs the player's version of the port once (every picture drawn, no comparison) and prints ms per picture for
+// each scene (the 3D block "heaven" in its parts), the slowest second (70 pictures in a row) and the slowest single picture.
+import os from 'os';
+import { Demo, timeline, files, SCENES } from './lib.mjs';
+const d = new Demo(files, timeline()), cost = [];
+let t = performance.now();
+for (const { k } of d.frames()) { const now = performance.now(); cost[k] = now - t; t = performance.now(); }
+const parts = []; d.scenes.forEach(([k], i) => parts.push([k, SCENES[i]]));
+// (cut every 1400 pictures)
+const h = parts.findIndex(p => p[1] === 'heaven'), end = parts[h + 1][0];
+for (let k = parts[h][0]; k < end; k += 1400) if (k > parts[h][0]) parts.push([k, 'heaven +' + (k - parts[h][0])]);
+parts.sort((a, b) => a[0] - b[0]);
+parts.forEach(([a, name], i) => {
+  const b = parts[i + 1]?.[0] ?? cost.length, c = cost.slice(a, b), sum = c.reduce((x, y) => x + y, 0);
+  let sec = 0; for (let j = 0, s = 0; j < c.length; j++) { s += c[j]; if (j >= 70) s -= c[j - 70]; if (j >= 69) sec = Math.max(sec, s / 70); }
+  console.log(name.padEnd(13), 'pictures', String(a).padStart(5), '-', String(b - 1).padStart(5), ' mean', (sum / c.length).toFixed(1).padStart(5), ' slowest second', sec.toFixed(1).padStart(5), ' slowest picture', Math.max(...c).toFixed(0), 'ms');
+});
+console.log('load average', os.loadavg().map(x => x.toFixed(1)).join(' '), ' total', (cost.reduce((a, b) => a + b, 0) / 1000).toFixed(1), 's');

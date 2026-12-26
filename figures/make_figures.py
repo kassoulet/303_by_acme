@@ -10,7 +10,7 @@ R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 F = sys.argv[1]
 OUT = os.path.join(R, 'figures'); WEB = os.path.join(R, 'web/assets')
 FONT = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf', 13)
-MT = json.load(open(os.path.join(R, 'web/assets/mt.json')))   # frame -> module seconds
+MT = json.load(open(os.path.join(R, 're/oracle/mt.json')))   # frame -> module seconds
 
 def idx(k):
     with open(os.path.join(F, 'frames.bin'), 'rb') as f:

@@ -55,7 +55,7 @@ export function lyricsInit(d, st) {
 export function lyricsDone(d, st) { d.removeCallback(st.tick); d.free(st.strip); }
 
 // 0x12a34c with a buffer
-export function lyricsDraw(d, st, dst) {
+export function lyricsDraw(d, st, dst, always = false) {
   const font = d.font, jit = jitterBytes(d);
   if (st.redraw) {
     st.redraw = false;
@@ -76,6 +76,7 @@ export function lyricsDraw(d, st, dst) {
     }
   }
   // where the strip goes: normally its own size at (x, y) shaken by the jitter bytes; on some beats ([0x2473a0]) twice as wide
+  if (d.skip && !(always && d.drawFrom < Infinity)) return;   // not drawn (Demo.frames)
   const w = st.width;
   if (st.big) stretch(d, st, st.x - w, st.y - 0x38, 2 * w + st.x + jit[2] * 4, jit[3] * 4 + st.y + 0x70, w);
   else stretch(d, st, st.x + jit[0] * 2, st.y + jit[1] * 2, w + (jit[2] * 4 + st.x), jit[3] + st.y + 0x38, w);

@@ -1,4 +1,4 @@
-# 303 (Acme, 1997) - reverse engineering + bit-exact web port
+# 303 (Acme, 1997) - reverse engineering + web port
 
 DOS demo `303.EXE` (Watcom C 32-bit in a LE executable with a DOS/4GW-style stub, hand-written asm for the pixel work, MIDAS with statix'
 PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown 4:3**). The originals (EXE, PAK, LZW, NFO) are untracked and untouched
@@ -9,31 +9,72 @@ scene script and tick loop in `demo.js`, written from the original code (address
 A static recompile of the whole program (`re/rc/`, `re/oracle/`), bit-exact against the emulator, is kept offline as the oracle the port was diffed
 against. Long-form log: `re/NOTES.md`.
 
+## Picture rate: 70 a second
+The original has **no frame limit**. It never waits for the screen or for a timer tick between two pictures (`node re/oracle/waits.mjs`: 0 reads of the
+retrace port 0x3da over the capture's 5207 pictures, and a wait for a tick would never end in that run),
+so its picture rate is the speed of the PC. The emulator capture this port was made from ran at 13 to 34 pictures a second, which is the emulator's
+speed. Since 2026-12-26 the player shows one picture per tick of the demo's 70 Hz timer, the refresh rate of mode 13h: what a PC fast
+enough for every tick shows. It is the only rate; there is no option.
+
+| scene | pictures/s before | now | goes on per picture in the original | in the player |
+|---|---|---|---|---|
+| 1 tunnel | 24 | 70 | trails (new picture mixed into the last one) | as the original |
+| 2 wipeout | 24 | 70 | zooming trails of the line fans; noise between the colour rings | as the original |
+| 3 contours | 14 | 70 | trails of the words | as the original |
+| 4 photo of alex, 12 photo of vic | 21 | 70 | film grain | as the original |
+| 5 breakdancer | 16 | 70 | trails of the words (the video changes every 6 ticks by the timer) | as the original |
+| 6 web | 13 | 70 | trails of the flying words | as the original |
+| 7 rings | 13 | 70 | trails of the words; **the ring of 64 star pictures and the count that starts the full tube and its acceleration** | trails as the original; **ring and count held** at 1 step per 5.4 ticks |
+| 8-18 3D block | 11 to 27 | 70 | trails of the line fans; **the spiral's rotation** (scenes 11 and 13) | trails as the original; **spiral held** at 1 turn per 3.85 ticks |
+| 19 office | 34 | 70 | trails of the words (videos change every 8 ticks by the timer) | as the original |
+| 20 finale | 31 | 70 | trails of the wall (feedback) | as the original |
+
+Everything else moves by the timer or by the song position, so its speed does not depend on the picture rate; that includes the photo's focus spring, the
+warp of the 3D block and the web's camera.
+
+**Our choice, not the original's behaviour:** at 70 pictures a second the original's ring of stars would fill and start to speed up 5.4 times
+sooner, and the spiral would turn 3.85 times faster, than in the capture. The player keeps the capture's speed (`web/js/fx/pace.js`): the ring keeps one
+star picture per tick and looks further back in it, and the spiral turns by 1/3.85 of the angle per picture. `new Demo(files, timeline,
+{ original: true })` gives the original's behaviour; only the node comparisons use it. Which speed the authors saw on their PC is not known.
+
+**The trails are shorter in time** than they were at the capture's rate (the same number of pictures, three to five times faster), as on a fast PC.
+
+**The end comes 3.4 s earlier than in the capture.** The original rounds the song position to the nearest half pattern at the start of some scenes. At 70 pictures
+a second the face video starts 6 positions (3 rows) sooner than in the capture and rounds down instead of up, so scenes 17 to 20 start
+half a pattern (32 rows) earlier. The reference run does the same. All scenes before it start within 7 ticks of the capture, the face video 22 ticks earlier.
+
 ## What is exact / what is not
-- **Frames 0..5207 (the whole captured run) are bit-exact, pixels and VGA palette, in one chained run from frame 0** against the flip-locked Unicorn
+- **At 70 pictures a second, pictures 0..17503 are bit-exact, pixels and VGA palette, in one run from picture 0**, against the static recompile of the
+  original on the same schedule (one tick after every flip) and with the original's behaviour for the two held effects: `node re/oracle/run70.mjs`
+  (the reference, 11 minutes), then `node web/tools/port70.mjs` -> `exact 17504 of 17504`; all 17503 song positions equal (2026-12-26; hashes of pixels and DAC are
+  compared). The Unicorn emulator was not run on this schedule; the recompile equals it on the capture's.
+- **What the player shows differs from that reference by the two held effects only**; `HELD=1 node web/tools/port70.mjs` compares it: pixels differ in 653
+  of the 722 pictures of scene 7 and in 880 pictures of the 3D block (the two spiral scenes), 0 in all others; the palette never differs.
+- **Pictures 17504..17703 are not verified:** the end of the last fade, after the song has ended. The reference stops there (its song position runs past
+  the end of the song and the recompile then reads outside its memory). The port holds the last position and finishes the fade.
+- **Jumps:** a jump restores the state at a scene start, runs without drawing up to 90 pictures before the target and draws those 90. `node web/tools/seektest.mjs 150 7`:
+  170 jumps, each made twice in a different order, gave the same picture both times. Against playing from the start, 148 of the 170 are identical;
+  the others differ in the trails, 22 of 26 jumps in scene 1 (at most 421 pixels by at most 10 of 63 levels, over all runs) and 5 of 24 in the finale (926 pixels, 3 levels).
+  In node a jump took 0.2-0.7 s on average per scene, 1.5 s at worst (load average about 5).
+- **Speed:** `node web/tools/perf.mjs`: 0.8 (finale) to 5.5 ms per picture (web) on average per scene, slowest second 7.9 ms per picture (web), slowest single
+  picture 53 ms (a scene's set-up), at load average 6; 70 a second allows 14.3 ms. A slower machine was not tried.
+- **In Firefox:** `node web/tools/fftest.mjs` (headless, muted; serves `web/` itself): all checks passed; 22 jumps with 0 differing canvas bytes against the same
+  jump in node, 0.06-0.83 s each; the worker is ready 0.9-1.9 s after the page. Every scene played for 3 s, 23 places: 57-60 pictures shown a second in 22 of them,
+  51 in one (web, with another test running), 0.4-10 ms per picture in the worker, longest gap 322 ms (the same place; else 107 ms); load average 5.
+- **The capture (13 to 34 pictures a second), frames 0..5207, is still bit-exact, pixels and VGA palette, in one chained run from frame 0** against the flip-locked Unicorn
   golden. Check: `python3 re/gold2.py ~/tmp/claude/acme303-agent/gold` (Unicorn, minutes), `node re/oracle/mkpals.mjs` (the oracle's per-frame palettes,
   also checks the recompile against the golden), then `node web/tools/porttest.mjs 0 5207` -> `exact 5208 differing 0`
-  (re-measured 2026-12-16 from a fresh capture: `gold2.py` `FRAMES 5208 nested []`, `mkpals.mjs` `frames exact 5207 differing 0`, port 2.0 ms/frame).
-- **Frames 5208..5352 are not verifiable**: the capture stops at flip 5207 while the last scene's fade is still running (level 4364 falling 10/tick);
-  the port finishes it with a synthetic 3 ticks per frame (`Timeline.SYNTHETIC_TICKS`), an assumption, so the last scene ends at frame 5352.
+  (re-measured 2026-12-16 from a fresh capture: `gold2.py` `FRAMES 5208 nested []`, `mkpals.mjs` `frames exact 5207 differing 0`; port re-run 2026-12-26). It runs on
+  the capture's schedule, `re/oracle/timeline-capture.json`, with the original's behaviour for the two held effects.
 - **The golden is flip-locked, not real timing:** the timer ISR is delivered only right after each flip returns (`re/ticks.json` = ticks per frame,
   taken from an earlier free-running capture), each ISR run to completion. It is one valid run of the demo under that tick schedule, not necessarily
-  what a real PC timer interrupt would interleave mid-frame; the port is exact against *this* reference. The ticks per frame are shipped in
-  `web/assets/timeline.json` and drive the port.
-- **Browser = node:** `node web/tools/fftest.mjs` (headless Firefox, serves `web/` itself) plays (the worker renders live: 28 frames in 1.5 s of play,
-  3.4-6.3 ms/frame average in the worker over 3 runs), pauses, then seeks to 11 times and compares the canvas with the same port frame rendered in
-  node: **22/22 checks pass** (2026-12-16), each of the 11 seeks (frames 0, 17, 600, 1650, 2200, 3000, 3650, 4170, 5000, 5076, 1355) **0 differing
-  bytes**, each shown 0.4-2.9 s after the seek, 0 console errors.
-- **Seek = straight run:** `node web/tools/seektest.mjs` runs the port once from frame 0 (hash of every frame, picture + DAC), then seeks like the
-  worker (restore the scene-start snapshot, replay to the frame) to 17 frames in a mixed order, incl. scene first/last frames: **17/17 identical**;
-  in node a seek costs 5 ms (a scene start) to 4.2 s (frame 3976, the end of the 1966-frame heaven scene), 10.3 s for the very first jump to the end.
-- **Speed:** `node web/tools/perf.mjs` (node, one machine, not idle-controlled) - 5353 frames in 26.9 s; per scene 1.5 (finale) to 9.8 ms/frame
-  (contours), worst single frames 98-101 ms at scene set-ups (frames 0 and 2011). In Firefox the earlier precomputing player computed the whole demo in 32 s (5.5 ms/frame),
-  far ahead of the 40 ms a frame needs; a slower machine than this one was not tried.
+  what a real PC timer interrupt would interleave mid-frame; the port is exact against *this* reference. The 70-a-second reference
+  is flip-locked too.
 - **Not exact / not verified:** the audio (see Known limits); timing on a real PC (see the flip-locked golden above); Chrome (`shot.mjs`
   needs `google-chrome`, not on this machine; never run against this player).
 
 ## The readable port, per scene
+Frame numbers are those of the capture; `scenes` in `web/assets/timeline.json` has the player's.
 All chained from frame 0 (`porttest.mjs`, pixels + DAC). Standalone checks of single scenes from the original's state at their first frame:
 `node web/tools/scenetest.mjs` with `re/oracle/scenestate.mjs` dumps (see NOTES).
 
@@ -51,23 +92,24 @@ All chained from frame 0 (`porttest.mjs`, pixels + DAC). Standalone checks of si
 | 3203-3547 | 15-16: metaballs + plasma ball, flare, phong sheet | `scenes/heaven3.js` |
 | 3548-3976 | 17-18: face video with inset, tunnel, falling squares | `scenes/heaven4.js` |
 | 3977-4282 | 19, office video | `scenes/office.js` |
-| 4283-5207 (5352) | 20, icon wall, TB-303 | `scenes/finale.js` |
+| 4283-5207 | 20, icon wall, TB-303 | `scenes/finale.js` |
 
 ## Player (`web/`)
-`cd web && python3 -m http.server`. **Real time, nothing precomputed:** `web/js/worker.js` holds the live port (`Demo.frames()`); `web/js/player.js`
-asks it for the frame its clock maps to and the worker runs the scene code up to that frame and sends it (320x200 indices + the 6-bit DAC). Seek:
-going forward the worker keeps running; going back (or forward into a scene already passed) it restores the snapshot of the JS state taken when the
-demo entered that scene (`Demo.snapshot()`/`restore()`: a deep copy of the demo object between two scenes, when no generator or timer callback is
-alive) and replays from the scene start; the last frame stays on screen meanwhile and the line under the player says so. Pause, seek (slider, +-5/10 s keys, Home/End), fullscreen, mute, `?t=SECONDS`,
-`?off=SECONDS` (picture vs music). Frame k is shown at module time `mt[k]` (`web/assets/mt.json`: the song position the demo itself read at that flip,
-order/row + tick interpolation through libopenmpt); after the module ends (frame 5036 on) the picture clock runs on the demo's own ticks / 70 s.
+`cd web && python3 -m http.server`. **Real time, nothing drawn ahead or stored:** `web/js/worker.js` holds the live port; `web/js/player.js`
+asks it for the picture its clock maps to, and the worker draws every picture up to that one (the trails need them) and sends the last. On a 60 Hz
+screen about 60 of the 70 are seen. Jumps (`web/js/seeker.js`): at the start the worker runs the demo once without drawing (`Demo.drawFrom`, `skip`: clocks, cameras,
+random numbers, video decoding) and keeps a snapshot of the state at each scene start (`Demo.snapshot()`/`restore()`: a deep copy of the demo object between two
+scenes, when no generator or timer callback is alive); see "Jumps" above. The last picture stays on screen meanwhile and the line under the player says so. Pause, seek (slider, +-5/10 s
+keys, Home/End), fullscreen, mute, `?t=SECONDS`, `?off=SECONDS` (picture vs music). `web/assets/timeline.json` (`re/oracle/mktimeline.mjs`) holds the song position at every
+tick and the music second of every 35th picture (order/row through libopenmpt, averaged over +-1 s, which moves a picture by at most 0.059 s); after the module ends (picture 16998) the clock runs at
+70 pictures a second.
 - Music: `GARLIC.PAK` is a bare PolyTracker PTM (30 channels, 37 orders, 90 samples), played with libopenmpt (chiptune3 worklet, `web/vendor`), 244.87 s. **Its samples 48-90 (bleeps, heartbeat, beats and the sampled voice, 43 samples, 2,430,720 bytes, c4spd 22050) are not in that file**: their sample offsets are 0..2430720, i.e. a separate bank, `KETCHUP.PAK` = MPEG-1 Layer II mono 32 kHz 64 kbit (2110 frames x 1152 = exactly 2,430,720 samples). The demo ("Vocal extensions by statix") only unpacks it for a real sound card; under `-n` (nosound, what the emulator ran) it never opens ketchup.pak. The first web version played the bare PTM, so libopenmpt read those offsets out of the file head (header/pattern bytes played as **noise** for samples 48-64) or past EOF (silence for 65-90): 536 of 6914 note triggers were wrong. `web/tools/mkmusic.py` now decodes KETCHUP.PAK with ffmpeg, keeps the top 8 bits (the PTM sample type is 8-bit delta PCM) and appends it to GARLIC.PAK, re-pointing only those 43 sample offsets (everything else byte-identical) -> `web/assets/music.ptm` (3.1 MB).
 
 
 ## Site and write-ups (`web/`, published by `.github/workflows/pages.yml`)
 - `web/index.html` player + scene gallery, `web/about.html` (the original), `web/porting.html` (how it was ported), `web/site.css`.
 - `WRITEUP-asm.md` and `WRITEUP-effects.md`; HTML in `web/writeups/`, generated by `../tools/mkwriteups.sh . web`.
-- Figures and gallery thumbnails: `node figures/dumpframes.mjs DIR` (frames of the readable port, ~30 s)
+- Figures and gallery thumbnails: `node figures/dumpframes.mjs DIR` (the readable port on the capture's schedule)
   then `~/venv/bin/python figures/make_figures.py DIR` -> `figures/*.png`, `web/assets/g*.webp`.
 
 ## Known limits

@@ -44,6 +44,7 @@ export class Squares {
     e[0] = f32(Math.sin(b) * cR);
     e[1] = f32(cR * Math.cos(b));
     this.aim();                                                   // 0x12d6a4
+    if (this.d.skip) return;
     buf.fill(0);
     const p = this.pts;
     for (let i = 0; i < 3 * N; i += 3) {

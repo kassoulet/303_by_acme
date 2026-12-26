@@ -43,12 +43,12 @@ export function lyricsInit(d, st) {                             // 0x12a34c(0x17
 
 export function lyricsDone(d, st) { d.removeCallback(st.tick); d.free(st.strip); }
 
-export function lyricsDraw(d, st, dst) {                        // 0x12a34c(buffer)
+export function lyricsDraw(d, st, dst, always = false) {        // 0x12a34c(buffer)
   if (st.redraw) {                                              // 0x12a40e..0x12a5a2
     st.redraw = false;
     setWord(d, st, st.byOrder ? CUES[st.word][2] : WORDS[st.next]);
   }
-  drawStrip(d, st, dst);                                        // the strip is current: fx/lyrics.js does the rest
+  drawStrip(d, st, dst, always);                                // the strip is current: fx/lyrics.js does the rest
 }
 
 // the word into the 256 x 96 strip (8 columns in), glyphs from the blurred font, 8 + 1 columns for a character without a glyph

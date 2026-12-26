@@ -37,8 +37,9 @@ read from the code are given with their address; descriptions that come only fro
 
 ## 2. The scenes
 
-Frame ranges come from a function-entry trace of the recompiled program (which routines each frame calls); times are the music position
-of the frames (`web/recompile/mt.json`). "Calls/frame" are averages over the scene.
+Frame numbers here and in the asm write-up are those of the emulator capture (5208 frames at 13 to 34 a second); the player shows 70
+pictures a second and numbers them differently. Frame ranges come from a function-entry trace of the recompiled program (which routines each frame calls); times are the music position
+of the frames (`re/oracle/mt.json`). "Calls/frame" are averages over the scene.
 
 | # | time | frames | on screen *(from the picture)* | main routines (calls/frame) |
 |---|---|---|---|---|

@@ -15,6 +15,7 @@
 //       m.draw(dst, cam)                   0x12b908(buffer); cam = {matrix, eye} (float32 arrays, shared with the other sub-scenes)
 //       m.done()                           0x12b908(0x48): toggles st.style, drops the callback, frees the picture
 // st keeps the globals that outlive one set-up: style (0x248538) and clock (0x24853c, +10 per tick).
+import { spiralPace } from './pace.js';
 import { f32, f32bits, trunc, toInt } from '../core.js';
 import { mul3 } from './camera.js';
 import { axisRotation } from './axisRotation.js';
@@ -53,9 +54,12 @@ export class SpiralMesh {
     for (let i = 0; i < nf; i++) { this.fa[i] = rd32(); this.fb[i] = rd32(); this.fc[i] = rd32(); }
     this.next = new Int32Array(nf);                                   // face +0x18: the bucket chain
     this.heads = new Int32Array(NBUCKETS).fill(-1);                   // 0x2483a0 (emptied as they are drawn)
-    // 0x247f20: one 3 x 3 float32 matrix per part (plus the slot the shift writes past the last one), all reset to 0x114760(0, 0)
-    this.rot = new Float32Array(9 * (this.parts + 1));
-    for (let i = 0; i < this.parts; i++) this.rot.set(rotation(0, 0), 9 * i);
+    // 0x247f20: one 3 x 3 float32 matrix per part, all reset to 0x114760(0, 0). Here they are read from the object's past rotations
+    // (`past`, a ring, newest at `now`): part n takes the one of n * pace pictures ago (pace = 1 in the original, see fx/pace.js)
+    this.rot = new Float32Array(9 * this.parts);
+    this.pace = spiralPace(d);
+    this.past = Array.from({ length: Math.round((this.parts - 1) * this.pace) + 1 }, () => new Float32Array(rotation(0, 0)));
+    this.now = 0;
     this.tick = () => { st.clock += 10; };                            // 0x12b8e4 (also adds 50 to 0x248534, never read)
     d.addCallback(this.tick);
     this.R = new Float32Array(9);
@@ -68,16 +72,29 @@ export class SpiralMesh {
     this.d.free(this.tex);
   }
 
-  draw(dst, cam) {
-    const rot = this.rot;
-    rot.copyWithin(9, 0, 9 * this.parts);                             // memmove(0x247f44, 0x247f20, parts * 36)
-    this.glow.fill(0);
+  // the object's next rotation = the last one * a small rotation
+  turn() {
     // slot 0 = slot 1 * a small rotation about (0.12 sin(t / 700), 0.12 sin(t * 0.00107), 0.12 sin(t / 500)), t = the clock
     const t = this.st.clock;
     const az = f32(Math.sin(t * 0.002) * 0.12), ay = f32(Math.sin(t * 0.0010741138560687433) * 0.12);   // 0x150f04, 0x150f14, 0x150f0c
     const ax = f32(Math.sin(t * 0.0014285714285714286) * 0.12);                                          // 0x150f1c
-    axisRotation(this.R, ax, ay, az);                                 // 0x12721c
-    mul3(rot.subarray(0, 9), rot.subarray(9, 18), this.R);            // 0x118b18
+    let part = 1;
+    if (this.pace !== 1) {                                            // the player: 1 / pace of the angle (asin of the axis' length)
+      const sin = Math.sqrt(ax * ax + ay * ay + az * az);
+      part = sin > 0 ? Math.sin(Math.asin(sin) / this.pace) / sin : 1;
+    }
+    axisRotation(this.R, ax * part, ay * part, az * part);            // 0x12721c
+    const { past } = this, last = past[this.now];
+    this.now = (this.now + 1) % past.length;
+    mul3(past[this.now], last, this.R);                               // 0x118b18
+  }
+
+  draw(dst, cam) {
+    this.turn();
+    if (this.d.skip) return;
+    const { past, now } = this;                                       // (0x12b908 shifts the parts' matrices down by one: memmove)
+    for (let n = 0; n < this.parts; n++) this.rot.set(past[(now - Math.round(n * this.pace) + past.length) % past.length], 9 * n);
+    this.glow.fill(0);
     this.transform(cam.matrix, cam.eye);                              // 0x12b394
     this.normals();                                                   // 0x12b570
     this.drawFaces(dst);                                              // 0x12b780 (texture [0x15b674] = this.tex)

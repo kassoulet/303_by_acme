@@ -13,7 +13,7 @@ const DUMP = `${STATE}/${MID ? 'm' : ''}${K0}.bin`;
 if (!fs.existsSync(DUMP)) execFileSync('node', [ROOT + 're/oracle/scenestate.mjs', String(K0), STATE], { stdio: 'inherit', env: { ...process.env } });
 const files = { 'mustard.pak': fs.readFileSync(ROOT + 'MUSTARD.PAK') };
 for (const n of ['harl.lzw', 'vs.lzw', 'alex.lzw', 'paranoid.lzw']) files[n] = fs.readFileSync(ROOT + n.toUpperCase());
-const d = new Demo(files, new Timeline(JSON.parse(fs.readFileSync(ROOT + 'web/assets/timeline.json'))));
+const d = new Demo(files, new Timeline(JSON.parse(fs.readFileSync(ROOT + 're/oracle/timeline-capture.json'))), { original: true });
 const dump = fs.readFileSync(DUMP); d.restoreDump(dump);
 // optional per-scene extra state (globals a scene inherits from earlier ones, not yet in Demo.restore): web/tools/restore/EXPORT.mjs
 // default-exports (d, rd) => {...}, rd(addr, n) = bytes of guest memory 0x100000..0x300000 / 0x4000000..0x4200000 at the scene start

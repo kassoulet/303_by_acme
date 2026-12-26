@@ -79,6 +79,7 @@ export class FallingSquares {
   draw(dst) {
     const st = this.st, p = this.p, cam = this.d.camera;
     this.step();
+    if (this.d.skip) return;
     const z = st.sphereZ, drop = st.drop, k = f32(15);                           // 0x150d06
     for (let n = 0, o = 0, v = 0; n < N; n++, o += REC, v += 4) {
       const R = rotation(p[o + A], p[o + B]);                                    // 0x114760

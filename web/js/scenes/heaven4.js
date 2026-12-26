@@ -63,6 +63,7 @@ export function* heaven4(d, st = heavenState(d)) {
   vga.speed = 100;
   const inset = new Inset(d, 0x17, 1);                                             // 0x129d1c(0x17), negative
   do {
+    if (d.skip) { video.draw(d.work); yield d.back; continue; }                    // (decodes the next frame when it is due)
     weird.draw(d.back);                                                            // 0x116970(back)
     video.draw(d.work);                                                            // 0x116b34(work)
     lightWith(heap.slot(0), d.work, d.back);                                       // 0x11c3f4(work, back)
@@ -98,6 +99,7 @@ export function* heaven4(d, st = heavenState(d)) {
   const videoOnTop = () => {                                                       // 0x13035a / 0x130577
     if (0 < st.videoFade) {
       video.draw(d.work);                                                          // 0x116b34(work)
+      if (d.skip) return;
       scaleLevels(d.work, st.videoFade);
       lightWith(heap.slot(0), d.work, d.back);                                     // 0x11c3f4(work, back)
     }
@@ -105,6 +107,7 @@ export function* heaven4(d, st = heavenState(d)) {
   do {
     cameraHomeTunnel(cam, st.base);                                                // 0x1276f8
     cameraUpdate(cam, 1);                                                          // 0x127444(1)
+    if (d.skip) { videoOnTop(); yield d.back; continue; }
     plane();
     drawPlasmaBall(d, st, d.back);                                                 // 0x128100(back)
     drawFlare(d, st, d.back);                                                      // 0x128330(back)
@@ -133,6 +136,7 @@ export function* heaven4(d, st = heavenState(d)) {
     cam.home[0] = f32(cam.home[0] * f32(3));                                       // 0x151674
     cam.home[1] = f32(cam.home[1] * 1.5);                                          // 0x151678
     cameraUpdate(cam, 1);                                                          // 0x127444(1)
+    if (d.skip) { videoOnTop(); yield d.back; continue; }
     plane();
     sheet.draw(d, st, d.back);                                                     // 0x12902c(back)
     videoOnTop();
@@ -168,7 +172,7 @@ export function* heaven4(d, st = heavenState(d)) {
     squares.cameraHome(cam);                                                       // 0x128aa0
     cameraUpdate(cam, 1);                                                          // 0x127444(1) (esi = edx = 1 at every pass, measured)
     cam.eye[0] = 0; cam.eye[1] = 0;
-    plane();                                                                       // 0x127670(back)
+    if (!d.skip) plane();                                                          // 0x127670(back)
     squares.draw(d.back);                                                          // 0x128c64(back)
     if (d.b840 + 0x28 < d.pos) { vga.target = 0; vga.speed = 100; }
     yield d.back;

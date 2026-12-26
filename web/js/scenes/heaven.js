@@ -29,7 +29,7 @@ import { heaven3 } from './heaven3.js';
 export function heavenState(d) {
   return d.heaven ??= {
     scalePos: -1,        // 0x1580a0: last song position seen by the palette-scale callback 0x12e534
-    shownPal: 0,         // 0x157d74: which palette/shading pair is installed (0x12e684 installs [0x2499e8]'s when it changes)
+    shownPal: 2,         // 0x157d74: which palette/shading pair is installed (0x12e684 installs [0x2499e8] when it changes; 2 = none yet)
     wantPal: 0,          // 0x2499e8: which one the sub-scenes ask for (0 = 3d, else wire)
     toggle: 0,           // 0x2499fc: flipped every 32 song steps by 0x12e534 while below 2
     spin: 200,           // 0x157d78: the 3D engine's clock, +2 per tick (0x123384) and +1 (0x12685c, sub-scene 5); 200 = initial value
@@ -239,6 +239,7 @@ export function* heaven(d) {
   // ---- sub-scene 1: string art lighting the warped texture
   let flips = 0;                                                                   // frames shown since the scene start (2011)
   do {
+    if (d.skip) { yield d.work; flips++; continue; }
     d.back.fill(0);
     art.draw(d.back);
     warp.draw(d.work);
@@ -253,6 +254,7 @@ export function* heaven(d) {
   vga.target = 0x4000; vga.speed = 200;
   d.b840 = (d.pos + 0x20) & ~0x3f;
   do {
+    if (d.skip) { yield d.work; flips++; continue; }
     fans.draw(d.back);                                                             // 0x12b110(back)
     warp.draw(d.work);
     lightBy(heap.slot(0), d.work, d.back, true);                                   // 0x11c503
@@ -278,6 +280,7 @@ export function* heaven(d) {
   const spin = st.spinTick = () => { st.spin += 2; };                             // 0x123384: [0x157d78] += 2
   d.addCallback(spin);                                                             // 0x123540(0x2b)
   do {
+    if (d.skip) { yield d.back; flips++; continue; }
     warp.draw(d.work);
     drawMesh();
     yield d.back; flips++;
@@ -311,14 +314,16 @@ export function* heaven(d) {
   const ground = () => {
     cameraHome(cam, cam.clock, 230);                                               // 0x1278a4(230.0)
     cameraUpdate(cam, 3);                                                          // 0x127444(3)
+    if (d.skip) return;
     planeGrid(d.grid, cam.matrix, cam.eye, 37.5, 290);                            // 0x127670(back) -> 0x127014(37.5, 290)
     gridExpandShaded(d.grid, st.shownPal ? wireTex : pics[1], heap.slot(0), d.back);   // 0x11cddc
     warp.draw(d.work);                                                             // 0x129ae8(work)
   };
   do {
     ground();
-    drawMesh();                                                                    // 0x123540(back)
-    if (st.shownPal) {
+    if (!d.skip) drawMesh();                                                       // 0x123540(back)
+    if (d.skip) yield d.back;
+    else if (st.shownPal) {
       d.work.set(bd2.subarray(st.toggle * 64000, st.toggle * 64000 + 64000));       // [0x2493b0] + [0x2499fc] * 64000
       lightBy(wirecutFad, d.work, d.back);                                         // 0x11c490 with slot 0 = wirecut.fad for the call
       yield d.work;
@@ -346,6 +351,7 @@ export function* heaven(d) {
   const blobs = () => {
     cameraHomeAround(cam, cam.clock, 130, st.base);                                // 0x127804(130.0)
     cameraUpdate(cam, 3);                                                          // 0x127444(3)
+    if (d.skip) { balls.move(st.spin, st.base); return; }
     planeGrid(d.grid, cam.matrix, cam.eye, 37.5, 290);                            // 0x127670(back)
     gridExpandShaded(d.grid, st.shownPal ? wireTex : pics[1], heap.slot(0), d.back);
     balls.move(st.spin, st.base);                                                  // 0x126c14(back)
@@ -354,6 +360,7 @@ export function* heaven(d) {
   };
   do {
     blobs();
+    if (d.skip) { yield d.back; flips++; continue; }
     warp.draw(d.work);                                                             // 0x129ae8(work)
     drawMesh();                                                                    // 0x123540(back)
     yield d.back; flips++;
@@ -363,6 +370,8 @@ export function* heaven(d) {
     blobs();
     if (st.shownPal) {
       st.toggle = 2;                                                               // [0x2499fc] = 2 (stops 0x12e534's toggling)
+    }
+    if (st.shownPal && !d.skip) {
       d.work.set(bd2.subarray(128000, 192000));                                    // bd2.raw's third picture
       lightBy(wirecutFad, d.work, d.back);                                         // 0x11c490, slot 0 = [0x2499f8] for the call
       yield d.work;

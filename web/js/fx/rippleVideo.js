@@ -88,6 +88,7 @@ export class RippleVideo {
       this.frameNo = (this.frameNo + 1) % 44;
       this.newFrame = false;
     }
+    if (this.d.skip) return;
     const g = this.d.grid;
     stretchGrid(g, LUMA_H, LUMA_W);
     const phase = f32(this.st.videoClock * 0.005813953488372093);             // 0x150440
