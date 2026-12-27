@@ -1,5 +1,16 @@
 # 303 (Acme, 1997) - reverse engineering + web port
 
+<!-- screenshots -->
+<p align="center">
+<a href="https://kassoulet.github.io/303_by_acme/"><img src="figures/screenshots/1.webp" width="24%" alt="Screenshot 1 of the web port"></a>
+<a href="https://kassoulet.github.io/303_by_acme/"><img src="figures/screenshots/2.webp" width="24%" alt="Screenshot 2 of the web port"></a>
+<a href="https://kassoulet.github.io/303_by_acme/"><img src="figures/screenshots/3.webp" width="24%" alt="Screenshot 3 of the web port"></a>
+<a href="https://kassoulet.github.io/303_by_acme/"><img src="figures/screenshots/4.webp" width="24%" alt="Screenshot 4 of the web port"></a>
+</p>
+
+Pictures of the web port. [Play it in the browser](https://kassoulet.github.io/303_by_acme/).
+<!-- /screenshots -->
+
 DOS demo `303.EXE` (Watcom C 32-bit in a LE executable with a DOS/4GW-style stub, hand-written asm for the pixel work, MIDAS with statix'
 PolyTracker loader and MPEG "vocal extensions"; VGA mode 13h, 320x200x8, **shown 4:3**). The originals (EXE, PAK, LZW, NFO) are untracked and untouched
 at the top of the repo; `web/data/` ships copies of the five data files the port reads (`MUSTARD.PAK`, `HARL.LZW`, `VS.LZW`, `ALEX.LZW`, `PARANOID.LZW`, byte-identical).
