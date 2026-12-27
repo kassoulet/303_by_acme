@@ -144,3 +144,5 @@ Web: `web/recompile/` = x86rt, dos, acme.gen.mjs (copy of re/rc/js, regenerate w
 - `fftest.mjs`: takes a free debug port; plays every scene and prints pictures shown a second.
 - `fx/grid.js`: the 40-bit accumulator is now two integers with a carry instead of a double taken modulo 2^40, and `engine3d.js` no longer allocates two arrays per float read as an int. Chrome mesh
   over the plane (pictures 8400-8750): 6.6 -> 2.5 ms in node, 10-12 -> 3.7 ms in Firefox; whole demo 54 -> 27.5 s. Both comparisons repeated after it: 17504 of 17504 and 5208 of 5208.
+
+x87 control word (audit of 2026-12-27): right. The program's own start-up sets 0x127f (53 bits, to nearest), not 0x37f as written above; gold2.py boots from the entry point, so the reference has it. Seen on 346 of the 371 x87 instructions met in the first 20 frames, which is all this audit ran; 23 ran at 0x37f (e.g. 0x110161-0x1101f0).
