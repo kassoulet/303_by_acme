@@ -33,7 +33,8 @@ const fmt = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(
 const FIREFOX = /firefox/i.test(navigator.userAgent), latency = () => (!FIREFOX && ac.outputLatency || 0) + (ac.baseLatency || 0);
 async function initAudio() {
   const { ChiptuneJsPlayer } = await import('../vendor/chiptune3.js');
-  ac = new AudioContext(); cp = new ChiptuneJsPlayer({ context: ac, repeatCount: 0, interpolationFilter: 8 });
+  // at another rate libopenmpt's ticks, whole samples, have another length and the row table no longer fits: 0.27 s at the end at 44.1 kHz
+  ac = new AudioContext({ sampleRate: 48000 }); cp = new ChiptuneJsPlayer({ context: ac, repeatCount: 0, interpolationFilter: 8 });
   cp.gain.gain.value = 0.65; cp.gain.connect(ac.destination);   // libopenmpt peaks at 1.48 with the vocals: -3.7 dB avoids clipping
   await new Promise(r => cp.onInitialized(r));
   buf = await (await fetch('assets/music.ptm')).arrayBuffer();
