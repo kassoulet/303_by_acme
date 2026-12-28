@@ -135,5 +135,5 @@ tick and the music second of every 35th picture (order/row through libopenmpt, a
 `re/rc/x86js.py` translates the code object instruction by instruction to JavaScript (`re/rc/js/acme.gen.mjs`); `re/oracle/oracle.mjs` runs it from the
 flip-0 snapshot with hooks on every recompiled function, and it is bit-exact against the golden on frames 1..5207 (`node re/oracle/mkpals.mjs` prints
 the count). Until 2026-12-16 the site player ran that recompile (with a lossy VP9 video of the capture as a fallback); both were removed from `web/` at
-the cut-over and live in git history. Its caveats (x87 computed with 53-bit doubles instead of 64-bit extended, host `Math.sin/cos/atan/sqrt` for the
+the cut-over and live in git history. Its caveats (x87 computed with 53-bit doubles, the precision the program sets at start-up, host `Math.sin/cos/atan/sqrt` for the
 Watcom wrappers, one self-modifying immediate baked in) concern the oracle; the port reproduces the same frames.
